@@ -1,0 +1,63 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Exile Ledger",
+  "version": "0.1.0",
+  "identifier": "io.github.exile-ledger",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Exile Ledger",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 920,
+        "minHeight": 600
+      },
+      {
+        "label": "overlay",
+        "title": "Exile Ledger Overlay",
+        "url": "index.html",
+        "width": 800,
+        "height": 600,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "focus": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENGNzFFNkQzMTJCMkY5NkQKUldSdCtiSVMwK1p4ejI1OHZxS2x0M3llTVRXZFlMQ29CUytwNUNVM05pYlI1WXhnaTRrdysyZEgK",
+      "endpoints": [
+        "https://github.com/OWNER/exile-ledger/releases/latest/download/latest.json"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

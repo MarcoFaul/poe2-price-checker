@@ -1,0 +1,114 @@
+import type { PriceResult, Settings } from "../lib/api";
+import { formatAmount, formatPrice, toPrice } from "../lib/format";
+import { useLeagues, useOverview, usePriceChecks, useTracker } from "../lib/hooks";
+import { formatDuration, runProfit } from "../lib/stats";
+import { useI18n } from "../i18n";
+
+const CARD_WIDTH = 280;
+const CARD_HEIGHT = 96;
+
+/** In-game overlay: map HUD, price card at the cursor, comparison list. */
+export function Overlay({ settings }: { settings: Settings }) {
+  const { locale, t } = useI18n();
+  const leagues = useLeagues();
+  const league = settings.league ?? leagues[0]?.id ?? null;
+  const { data } = useOverview(league, "Currency");
+  const tracker = useTracker();
+  const { latest, recent } = usePriceChecks();
+
+  const rates = data ?? { exaltedPerDivine: 0, chaosPerDivine: 0 };
+  const price = (divine: number, r = rates) =>
+    formatPrice(toPrice(divine, settings.displayCurrency, r), locale);
+  const run = tracker.current;
+  const compare = [...recent].sort((a, b) => b.totalDivine - a.totalDivine);
+
+  return (
+    <>
+      <div className="hud">
+        {tracker.inMap && run && (
+          <>
+            <span className="hud-timer">{formatDuration(tracker.elapsedSecs)}</span>
+            <span className="hud-map">{run.name}</span>
+            <span className="hud-sep" />
+          </>
+        )}
+        {run && run.loot.length > 0 && (
+          <>
+            <span className="hud-label">{t("overlay.loot")}</span>
+            <span className="hud-value">{price(runProfit(run))}</span>
+            <span className="hud-sep" />
+          </>
+        )}
+        {data && (
+          <>
+            <span className="hud-label">{t("overlay.rates")}</span>
+            <span className="hud-value">{formatAmount(data.exaltedPerDivine, locale)} Ex</span>
+            <span className="hud-value">{formatAmount(data.chaosPerDivine, locale)} Chaos</span>
+            {data.stale && <span className="hud-stale" />}
+          </>
+        )}
+      </div>
+
+      {compare.length >= 2 && (
+        <div className="compare">
+          <div className="compare-title">{t("overlay.compare")}</div>
+          {compare.map((item, index) => (
+            <div key={item.name} className={`compare-row ${index === 0 ? "best" : ""}`}>
+              <span className="compare-rank">{index + 1}</span>
+              {item.image && <img src={item.image} alt="" />}
+              <span className="compare-name">
+                {item.quantity > 1 ? `${item.quantity}× ` : ""}
+                {item.name}
+              </span>
+              <span className="compare-value">{price(item.totalDivine, item)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {latest && <PriceCard result={latest} price={price} />}
+    </>
+  );
+}
+
+function PriceCard({
+  result,
+  price,
+}: {
+  result: PriceResult;
+  price: (divine: number, rates?: PriceResult) => string;
+}) {
+  const { t } = useI18n();
+  // The backend reports physical pixels; CSS works in logical ones.
+  const scale = window.devicePixelRatio || 1;
+  const left = Math.min(Math.max(result.x / scale + 18, 8), window.innerWidth - CARD_WIDTH - 8);
+  const top = Math.min(Math.max(result.y / scale + 18, 8), window.innerHeight - CARD_HEIGHT - 8);
+  const priced = result.unitDivine > 0;
+
+  return (
+    <div className="price-card" style={{ left, top, width: CARD_WIDTH }}>
+      {priced ? (
+        <>
+          <div className="price-head">
+            {result.image && <img src={result.image} alt="" />}
+            <span className="price-name">{result.name}</span>
+          </div>
+          <div className="price-total">{price(result.totalDivine, result)}</div>
+          {result.quantity > 1 && (
+            <div className="price-unit">
+              {result.quantity} × {price(result.unitDivine, result)} {t("overlay.each")}
+            </div>
+          )}
+          {result.addedToLoot && <div className="price-note ok">{t("overlay.addedToLoot")}</div>}
+          {result.status === "noMap" && <div className="price-note warn">{t("overlay.noMap")}</div>}
+        </>
+      ) : (
+        <div className="price-note warn">
+          {result.status === "noPrice"
+            ? t("overlay.noPrice", { name: result.name })
+            : t("overlay.noItem")}
+        </div>
+      )}
+    </div>
+  );
+}

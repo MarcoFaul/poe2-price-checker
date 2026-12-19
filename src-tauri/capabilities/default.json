@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions shared by the dashboard and the overlay window",
+  "windows": ["main", "overlay"],
+  "permissions": ["core:default", "updater:default", "process:allow-restart"]
+}

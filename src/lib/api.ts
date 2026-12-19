@@ -1,0 +1,133 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Language = "auto" | "en" | "de" | "fr";
+export type DisplayCurrency = "auto" | "divine" | "exalted" | "chaos";
+
+export interface Settings {
+  language: Language;
+  /** poe.ninja league id; null means "current challenge league". */
+  league: string | null;
+  displayCurrency: DisplayCurrency;
+  overlayEnabled: boolean;
+  overlayHotkey: string;
+  priceHotkey: string;
+  lootHotkey: string;
+  gameWindowTitle: string;
+  /** Path to Client.txt; null searches the usual install locations. */
+  clientLogPath: string | null;
+}
+
+export interface LootItem {
+  name: string;
+  image: string | null;
+  quantity: number;
+  /** Value of one unit in Divine Orbs when it was logged. */
+  unitDivine: number;
+}
+
+export interface MapRun {
+  id: number;
+  area: string;
+  name: string;
+  level: number;
+  seed: number;
+  /** Seconds since 1970 of the log's local wall-clock time. */
+  startedAt: number;
+  /** Local date, "YYYY-MM-DD". */
+  day: string;
+  durationSecs: number;
+  deaths: number;
+  loot: LootItem[];
+}
+
+export interface TrackerSnapshot {
+  logFound: boolean;
+  inMap: boolean;
+  elapsedSecs: number;
+  characterLevel: number | null;
+  current: MapRun | null;
+  /** Most recent first. */
+  runs: MapRun[];
+}
+
+export interface PriceResult {
+  status: "ok" | "noItem" | "noPrice" | "noMap";
+  name: string;
+  image: string | null;
+  quantity: number;
+  unitDivine: number;
+  totalDivine: number;
+  exaltedPerDivine: number;
+  chaosPerDivine: number;
+  addedToLoot: boolean;
+  /** Cursor position inside the overlay window, in physical pixels. */
+  x: number;
+  y: number;
+  /** Unix milliseconds. */
+  at: number;
+}
+
+export interface League {
+  id: string;
+  name: string;
+}
+
+export interface PriceEntry {
+  id: string;
+  name: string;
+  image: string | null;
+  /** Value of one unit, in Divine Orbs. */
+  divine: number;
+  volume: number;
+  change7d: number | null;
+  sparkline: (number | null)[];
+}
+
+export interface Overview {
+  league: string;
+  category: string;
+  /** Unix seconds. */
+  fetchedAt: number;
+  stale: boolean;
+  exaltedPerDivine: number;
+  chaosPerDivine: number;
+  entries: PriceEntry[];
+}
+
+export interface GameState {
+  running: boolean;
+  focused: boolean;
+  tracking: boolean;
+}
+
+export const api = {
+  getSettings: () => invoke<Settings>("get_settings"),
+  setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
+  getGameState: () => invoke<GameState>("get_game_state"),
+  getLeagues: () => invoke<League[]>("get_leagues"),
+  getOverview: (league: string, category: string, force = false) =>
+    invoke<Overview>("get_overview", { league, category, force }),
+  getTracker: () => invoke<TrackerSnapshot>("get_tracker"),
+  removeLoot: (runId: number, name: string) => invoke<void>("remove_loot", { runId, name }),
+  deleteRun: (runId: number) => invoke<void>("delete_run", { runId }),
+};
+
+/** Categories poe.ninja serves for PoE2, in display order. */
+export const CATEGORIES = [
+  "Currency",
+  "Fragments",
+  "Runes",
+  "Essences",
+  "SoulCores",
+  "Idols",
+  "UncutGems",
+  "LineageSupportGems",
+  "Ritual",
+  "Expedition",
+  "Abyss",
+  "Breach",
+  "Delirium",
+  "Verisium",
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
