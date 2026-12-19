@@ -68,3 +68,49 @@ Item names come from poe.ninja and stay in English.
 
 Please include your operating system, the app version, the game's display
 mode, and the steps to reproduce.
+
+## Build from source
+
+Requirements: [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs)
+(stable) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+for your system. On Linux also `libxdo-dev`.
+
+```sh
+npm install
+npm run tauri dev                    # run with hot reload
+npm run tauri build -- --no-bundle   # release binary without installers
+```
+
+Building installers (`npm run tauri build`) also creates signed update
+packages and therefore needs the signing key, see below.
+
+Tests:
+
+```sh
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+## Releasing (maintainers)
+
+One-time setup:
+
+1. The updater endpoint in `src-tauri/tauri.conf.json` points at
+   `github.com/MarcoFaul/poe2-price-checker`. Change it if the repository lives
+   somewhere else.
+2. Add the updater signing key as repository secrets
+   `TAURI_SIGNING_PRIVATE_KEY` (content of the private key file) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if the key has none).
+   The matching public key is the `pubkey` in `tauri.conf.json`. To use a
+   new key pair, run `npm run tauri signer generate` and replace both.
+   Whoever has the private key can ship updates to every user – keep it
+   out of the repository.
+
+For each release:
+
+1. Set the same version in `package.json`, `src-tauri/Cargo.toml` and
+   `src-tauri/tauri.conf.json`.
+2. Tag and push: `git tag v0.2.0 && git push --tags`.
+3. The *Release* workflow builds all platforms and creates a draft release
+   with the installers and `latest.json`. Publish the draft; installed apps
+   pick it up on their next start.

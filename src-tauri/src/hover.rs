@@ -10,6 +10,7 @@
 //! Text recognition is only wired up on Windows so far. Elsewhere the price
 //! check hotkey remains the way to get a price.
 
+use crate::gear::{self, GearItem, TradeData};
 use crate::pricecheck::PriceIndex;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -36,11 +37,18 @@ pub struct HoverTag {
     pub quantity: u32,
     pub unit_divine: f64,
     pub total_divine: f64,
-    /// The recognised name's box in the game window, physical pixels.
+    /// Where the price goes, in physical pixels of the game window: the box
+    /// of the tooltip's first line below the name ("Gloves", "Stack Size").
     pub x: f64,
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    /// "item" for a listed price, "gear" for a trade search.
+    pub kind: &'static str,
+    /// "ok", or for gear also "loading", "noOffers", "limited", "failed".
+    pub status: &'static str,
+    /// Gear: how many listings the estimate is based on.
+    pub listings: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -74,7 +82,9 @@ fn edit_distance(a: &str, b: &str) -> usize {
         row[0] = i + 1;
         for (j, cb) in b.iter().enumerate() {
             let current = row[j + 1];
-            row[j + 1] = (previous + usize::from(ca != cb)).min(current + 1).min(row[j] + 1);
+            row[j + 1] = (previous + usize::from(ca != cb))
+                .min(current + 1)
+                .min(row[j] + 1);
             previous = current;
         }
     }
@@ -117,8 +127,117 @@ fn level(text: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
-/// Finds priced item names among recognised lines.
-pub fn match_lines(lines: &[TextLine], index: &PriceIndex) -> Vec<HoverTag> {
+/// The tooltip lines below the name in `lines[head]`, top to bottom. A
+/// tooltip centres its text, so its lines share the name's centre.
+fn tooltip_body(lines: &[TextLine], head: usize, scale: f64) -> Vec<usize> {
+    let name = &lines[head];
+    let centre = name.x + name.width / 2.0;
+    let mut below: Vec<usize> = (0..lines.len())
+        .filter(|i| *i != head && lines[*i].y > name.y + name.height * 0.5)
+        .collect();
+    below.sort_by(|a, b| lines[*a].y.total_cmp(&lines[*b].y));
+
+    let mut body = Vec::new();
+    let mut bottom = name.y + name.height;
+    for i in below {
+        let line = &lines[i];
+        if (line.x + line.width / 2.0 - centre).abs() > 60.0 * scale + line.width * 0.2 {
+            continue;
+        }
+        // Smaller text showing through the tooltip (the minimap's labels)
+        // is not part of it.
+        if line.height < name.height * 0.6 {
+            continue;
+        }
+        if line.y - bottom > 4.0 * name.height.max(20.0 * scale) || body.len() == 30 {
+            break;
+        }
+        bottom = line.y + line.height;
+        body.push(i);
+    }
+    body
+}
+
+/// The box a price is drawn next to: see [`HoverTag`].
+fn anchor(lines: &[TextLine], head: usize, body: &[usize]) -> (f64, f64, f64, f64) {
+    let line = &lines[body.first().copied().unwrap_or(head)];
+    (line.x, line.y, line.width, line.height)
+}
+
+/// Screen text is read a little differently every time, and every reading
+/// would be a new trade search. This settles on one reading per item: the
+/// second look at the same item decides, and later looks reuse it.
+#[derive(Default)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct GearMemory {
+    settled: Vec<(String, GearItem, std::time::Instant)>,
+    candidate: Option<(String, GearItem)>,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl GearMemory {
+    /// How long a settled reading is kept; the item may be crafted on.
+    const KEEP: std::time::Duration = std::time::Duration::from_secs(600);
+
+    /// Returns the reading to price, or `None` on the first look.
+    pub fn settle(&mut self, item: GearItem) -> Option<GearItem> {
+        let key = gear::name_key(&item.label);
+        let same = |other: &str| gear::edit_distance(other, &key, 2) <= 2;
+        self.settled.retain(|(_, _, at)| at.elapsed() < Self::KEEP);
+        if let Some((_, known, _)) = self.settled.iter().find(|(k, _, _)| same(k)) {
+            return Some(known.clone());
+        }
+        match self.candidate.take() {
+            Some((earlier_key, earlier)) if same(&earlier_key) => {
+                // The reading that recognised more modifiers is the better one.
+                let chosen = if item.modifier_count() >= earlier.modifier_count() {
+                    item
+                } else {
+                    earlier
+                };
+                if self.settled.len() >= 50 {
+                    self.settled.remove(0);
+                }
+                self.settled
+                    .push((key, chosen.clone(), std::time::Instant::now()));
+                Some(chosen)
+            }
+            _ => {
+                self.candidate = Some((key, item));
+                None
+            }
+        }
+    }
+}
+
+/// Finds one piece of gear among recognised lines and its trade search.
+pub fn find_gear(
+    lines: &[TextLine],
+    data: &TradeData,
+    scale: f64,
+) -> Option<(GearItem, (f64, f64, f64, f64))> {
+    (0..lines.len()).find_map(|head| {
+        let name = &lines[head];
+        if !data.mentions_base(&name.text) {
+            return None;
+        }
+        let body = tooltip_body(lines, head, scale);
+        let texts: Vec<&str> = body.iter().map(|i| lines[*i].text.as_str()).collect();
+        // A rare or unique item shows its own name right above the base type.
+        let centre = name.x + name.width / 2.0;
+        let above = lines
+            .iter()
+            .filter(|l| l.y < name.y && name.y - (l.y + l.height) < name.height * 1.5)
+            .filter(|l| (l.x + l.width / 2.0 - centre).abs() < 60.0 * scale + l.width * 0.2)
+            .max_by(|a, b| a.y.total_cmp(&b.y));
+        let item = gear::from_screen(above.map(|l| l.text.as_str()), &name.text, &texts, data)?;
+        Some((item, anchor(lines, head, &body)))
+    })
+}
+
+/// Finds priced item names among recognised lines. `scale` is the game
+/// window's height relative to 1440 pixels.
+pub fn match_lines(lines: &[TextLine], index: &PriceIndex, scale: f64) -> Vec<HoverTag> {
     let names: HashMap<String, &str> = index
         .entries
         .keys()
@@ -132,7 +251,8 @@ pub fn match_lines(lines: &[TextLine], index: &PriceIndex) -> Vec<HoverTag> {
         if wanted.len() < 4 {
             continue;
         }
-        let following = || lines.iter().skip(i + 1).take(3);
+        let body = tooltip_body(lines, i, scale);
+        let following = || body.iter().take(3).map(|j| &lines[*j]);
 
         let mut key = names.get(&wanted).copied();
         if key.is_none() {
@@ -140,7 +260,11 @@ pub fn match_lines(lines: &[TextLine], index: &PriceIndex) -> Vec<HoverTag> {
             // "Uncut Skill Gem (Level 16)".
             key = following()
                 .find_map(|next| level(&next.text))
-                .and_then(|level| names.get(&normalize(&format!("{name} level {level}"))).copied());
+                .and_then(|level| {
+                    names
+                        .get(&normalize(&format!("{name} level {level}")))
+                        .copied()
+                });
         }
         if key.is_none() && wanted.len() >= 8 {
             // Allow for a misread letter or two, if that is unambiguous.
@@ -153,22 +277,30 @@ pub fn match_lines(lines: &[TextLine], index: &PriceIndex) -> Vec<HoverTag> {
                 key = Some(only);
             }
         }
-        let Some(entry) = key.and_then(|key| index.entries.get(key)) else { continue };
+        let Some(entry) = key.and_then(|key| index.entries.get(key)) else {
+            continue;
+        };
 
         let quantity = if count > 1 {
             count
         } else {
-            following().find_map(|next| stack_size(&next.text)).unwrap_or(1)
+            following()
+                .find_map(|next| stack_size(&next.text))
+                .unwrap_or(1)
         };
+        let (x, y, width, height) = anchor(lines, i, &body);
         tags.push(HoverTag {
             name: entry.name.clone(),
             quantity,
             unit_divine: entry.divine,
             total_divine: entry.divine * quantity as f64,
-            x: line.x,
-            y: line.y,
-            width: line.width,
-            height: line.height,
+            x,
+            y,
+            width,
+            height,
+            kind: "item",
+            status: "ok",
+            listings: 0,
         });
         if tags.len() == MAX_TAGS {
             break;
@@ -286,13 +418,19 @@ mod platform {
             ReleaseDC(Some(hwnd), window_dc);
             printed && rows == height
         };
-        copied.then_some(Frame { pixels, width, height })
+        copied.then_some(Frame {
+            pixels,
+            width,
+            height,
+        })
     }
 
     /// Copies a column of the frame around the cursor: tooltips open next to
     /// the mouse, and a smaller picture is recognised faster.
     fn crop(frame: &Frame, cursor_x: i32) -> (Vec<u8>, i32, i32) {
-        let width = (frame.width * 6 / 10).max(frame.width.min(900)).min(frame.width);
+        let width = (frame.width * 6 / 10)
+            .max(frame.width.min(900))
+            .min(frame.width);
         let left = (cursor_x - width / 2).clamp(0, frame.width - width);
         let mut out = Vec::with_capacity(width as usize * frame.height as usize * 4);
         for row in 0..frame.height as usize {
@@ -352,18 +490,61 @@ mod platform {
         Ok(lines)
     }
 
-    fn scan(app: &AppHandle, engine: &OcrEngine, hwnd: HWND, cursor_x: i32) -> Option<HoverPrices> {
+    fn scan(
+        app: &AppHandle,
+        engine: &OcrEngine,
+        memory: &mut GearMemory,
+        hwnd: HWND,
+        cursor_x: i32,
+    ) -> Option<HoverPrices> {
         let frame = capture(hwnd)?;
         let (pixels, left, width) = crop(&frame, cursor_x);
         let lines = recognise(engine, &pixels, width, frame.height, left).ok()?;
+        let scale = frame.height as f64 / 1440.0;
         let state = app.state::<AppState>();
-        let prices = state.prices.lock().unwrap();
-        let index = prices.as_ref()?;
-        Some(HoverPrices {
-            tags: match_lines(&lines, index),
-            exalted_per_divine: index.exalted_per_divine,
-            chaos_per_divine: index.chaos_per_divine,
-        })
+        let mut found = {
+            let prices = state.prices.lock().unwrap();
+            let index = prices.as_ref()?;
+            HoverPrices {
+                tags: match_lines(&lines, index, scale),
+                exalted_per_divine: index.exalted_per_divine,
+                chaos_per_divine: index.chaos_per_divine,
+            }
+        };
+        let gear_prices = state.settings.lock().unwrap().gear_prices;
+        let gear = state
+            .trade
+            .data()
+            .filter(|_| gear_prices)
+            .and_then(|data| find_gear(&lines, &data, scale));
+        if let Some((item, (x, y, width, height))) = gear {
+            let label = item.label.clone();
+            let quote = match memory.settle(item) {
+                Some(settled) => gear::quote(app, &settled),
+                None => gear::Quote::Loading,
+            };
+            let price = match quote {
+                gear::Quote::Priced(price) => price,
+                _ => gear::GearPrice {
+                    divine: 0.0,
+                    listings: 0,
+                },
+            };
+            found.tags.push(HoverTag {
+                name: label,
+                quantity: 1,
+                unit_divine: price.divine,
+                total_divine: price.divine,
+                x,
+                y,
+                width,
+                height,
+                kind: "gear",
+                status: quote.status(),
+                listings: price.listings,
+            });
+        }
+        Some(found)
     }
 
     pub fn run(app: AppHandle) {
@@ -371,7 +552,12 @@ mod platform {
             eprintln!("hover prices: no text recognition language is installed");
             return;
         };
-        let empty = HoverPrices { tags: Vec::new(), exalted_per_divine: 0.0, chaos_per_divine: 0.0 };
+        let empty = HoverPrices {
+            tags: Vec::new(),
+            exalted_per_divine: 0.0,
+            chaos_per_divine: 0.0,
+        };
+        let mut memory = GearMemory::default();
         let mut shown = empty.clone();
         let mut publish = |app: &AppHandle, next: HoverPrices| {
             if next.tags != shown.tags {
@@ -400,8 +586,11 @@ mod platform {
                 )
             };
             let game = *state.game.lock().unwrap();
-            let window = (enabled && game.focused).then(|| find_game(&title)).flatten();
-            let Some((hwnd, cursor)) = window.and_then(|hwnd| Some((hwnd, cursor_in(hwnd)?))) else {
+            let window = (enabled && game.focused)
+                .then(|| find_game(&title))
+                .flatten();
+            let Some((hwnd, cursor)) = window.and_then(|hwnd| Some((hwnd, cursor_in(hwnd)?)))
+            else {
                 showing = publish(&app, empty.clone());
                 scans = 0;
                 thread::sleep(Duration::from_millis(250));
@@ -415,7 +604,8 @@ mod platform {
                 rest_since = Instant::now();
                 scans = 0;
                 // The mouse left the item: drop its price right away.
-                let far = (cursor.0 - scanned_at.0).abs() > 40 || (cursor.1 - scanned_at.1).abs() > 40;
+                let far =
+                    (cursor.0 - scanned_at.0).abs() > 40 || (cursor.1 - scanned_at.1).abs() > 40;
                 if showing && far {
                     showing = publish(&app, empty.clone());
                 }
@@ -436,7 +626,7 @@ mod platform {
             if due {
                 scans += 1;
                 scanned_at = cursor;
-                if let Some(found) = scan(&app, &engine, hwnd, cursor.0) {
+                if let Some(found) = scan(&app, &engine, &mut memory, hwnd, cursor.0) {
                     showing = publish(&app, found);
                 }
                 last_scan = Instant::now();
@@ -458,7 +648,11 @@ mod tests {
                 .map(|(name, divine)| {
                     (
                         name.to_lowercase(),
-                        IndexEntry { name: name.to_string(), image: None, divine: *divine },
+                        IndexEntry {
+                            name: name.to_string(),
+                            image: None,
+                            divine: *divine,
+                        },
                     )
                 })
                 .collect(),
@@ -492,12 +686,14 @@ mod tests {
                 "RIGHT CLICK TAIS ITEM THEN LEFT CLICKAN",
             ]),
             &index(&[("Scroll of Wisdom", 0.00005), ("Exalted Orb", 0.004)]),
+            1.0,
         );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Scroll of Wisdom");
         assert_eq!(found[0].quantity, 16);
         assert!((found[0].total_divine - 0.0008).abs() < 1e-9);
-        assert_eq!((found[0].x, found[0].y), (100.0, 0.0));
+        // The price goes next to the first line below the name.
+        assert_eq!((found[0].x, found[0].y), (100.0, 40.0));
     }
 
     #[test]
@@ -505,6 +701,7 @@ mod tests {
         let found = match_lines(
             &lines(&["EXALTED ORB", "STACK SIZE: 1.028/20"]),
             &index(&[("Exalted Orb", 0.004)]),
+            1.0,
         );
         assert_eq!(found[0].quantity, 1028);
     }
@@ -512,7 +709,7 @@ mod tests {
     #[test]
     fn tolerates_misread_letters() {
         let prices = index(&[("Orb of Annulment", 0.5), ("Orb of Alchemy", 0.01)]);
-        let found = match_lines(&lines(&["0RB OF ANNULMFNT"]), &prices);
+        let found = match_lines(&lines(&["0RB OF ANNULMFNT"]), &prices, 1.0);
         assert_eq!(found[0].name, "Orb of Annulment");
     }
 
@@ -520,8 +717,14 @@ mod tests {
     fn ignores_text_that_only_mentions_an_item() {
         let prices = index(&[("Exalted Orb", 0.004), ("Chaos Orb", 0.05)]);
         let found = match_lines(
-            &lines(&["TRADE AN EXALTED ORB FOR A CHAOS ORB", "INVENTORY", "163.011", "Life"]),
+            &lines(&[
+                "TRADE AN EXALTED ORB FOR A CHAOS ORB",
+                "INVENTORY",
+                "163.011",
+                "Life",
+            ]),
             &prices,
+            1.0,
         );
         assert!(found.is_empty());
     }
@@ -529,14 +732,58 @@ mod tests {
     #[test]
     fn ambiguous_near_matches_are_dropped() {
         let prices = index(&[("Greater Rune A", 1.0), ("Greater Rune B", 2.0)]);
-        assert!(match_lines(&lines(&["GREATER RUNE X"]), &prices).is_empty());
+        assert!(match_lines(&lines(&["GREATER RUNE X"]), &prices, 1.0).is_empty());
     }
 
     #[test]
     fn uncut_gems_match_by_level() {
-        let prices = index(&[("Uncut Skill Gem (Level 16)", 0.01), ("Uncut Skill Gem (Level 12)", 0.001)]);
-        let found = match_lines(&lines(&["UNCUT SKILL GEM", "LEVEL: 16", "CREATES A SKILL GEM"]), &prices);
+        let prices = index(&[
+            ("Uncut Skill Gem (Level 16)", 0.01),
+            ("Uncut Skill Gem (Level 12)", 0.001),
+        ]);
+        let found = match_lines(
+            &lines(&["UNCUT SKILL GEM", "LEVEL: 16", "CREATES A SKILL GEM"]),
+            &prices,
+            1.0,
+        );
         assert_eq!(found[0].name, "Uncut Skill Gem (Level 16)");
+    }
+
+    #[test]
+    fn gear_is_searched_once_despite_changing_readings() {
+        let data = TradeData::from_json(
+            &serde_json::json!({ "result": [ { "id": "explicit", "entries": [
+                { "id": "explicit.life", "text": "# to maximum Life", "type": "explicit" },
+                { "id": "explicit.cold", "text": "#% to Cold Resistance", "type": "explicit" }
+            ] } ] }),
+            &serde_json::json!({ "result": [ { "id": "accessory", "entries": [ { "type": "Topaz Ring" } ] } ] }),
+            &serde_json::json!({ "result": [] }),
+        );
+        let read = |name: &str, body: &[&str]| {
+            let mut texts = vec![name, "TOPAZ RING"];
+            texts.extend_from_slice(body);
+            find_gear(&lines(&texts), &data, 1.0).unwrap()
+        };
+        let (first, anchor) = read("VENCEANCE WHORL", &["REQUIRES: LEVEL 52", "+42 LIFE"]);
+        // The price goes next to the first line below the base type.
+        assert_eq!(anchor.1, 80.0);
+        let (second, _) = read(
+            "VENGEANCE WHORL",
+            &[
+                "REQUIRES: LEVEL 52",
+                "+42 TO MAXIMUM LIFE",
+                "+13% TO COLD RESISTANCE",
+            ],
+        );
+        let (third, _) = read("VENGEANCE WH0RL", &["REQUIRES: LEVEL 52"]);
+
+        let mut memory = GearMemory::default();
+        assert_eq!(memory.settle(first), None);
+        let settled = memory.settle(second.clone()).unwrap();
+        assert_eq!(settled, second);
+        assert_eq!(settled.modifier_count(), 2);
+        // A worse later reading of the same item changes nothing.
+        assert_eq!(memory.settle(third), Some(second));
     }
 
     #[test]
@@ -544,6 +791,7 @@ mod tests {
         let found = match_lines(
             &lines(&["3x Exalted Orb", "Chaos Orb"]),
             &index(&[("Exalted Orb", 0.004), ("Chaos Orb", 0.05)]),
+            1.0,
         );
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].quantity, 3);

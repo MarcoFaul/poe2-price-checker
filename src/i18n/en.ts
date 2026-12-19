@@ -47,6 +47,17 @@ const en = {
   "settings.hoverPrices": "Hover prices",
   "settings.hoverPrices.hint":
     "Shows the price next to an item as soon as you hover it in the game, without pressing a key. The name is read from the screen; nothing is sent to the game. Windows only for now.",
+  "settings.showRates": "Exchange rates in the overlay",
+  "settings.showRates.hint": "Shows what 1 Divine Orb is worth at the top of the game.",
+  "settings.showComparison": "Comparison list",
+  "settings.showComparison.hint":
+    "Lists the items you checked with the hotkey in the last minute, best first.",
+  "settings.gearPrices": "Gear prices",
+  "settings.gearPrices.hint":
+    "Estimates rare, magic and unique gear from similar listings on the official trade site. The site allows only a few searches per minute.",
+  "settings.gearTolerance": "Gear tolerance (%)",
+  "settings.gearTolerance.hint":
+    "Similar listings may have modifier values this far below your item's. 10 is a good start; higher finds more listings.",
   "settings.displayCurrency": "Display currency",
   "settings.hotkey": "Overlay hotkey",
   "settings.hotkey.hint": "Shows or hides the overlay, e.g. Alt+Shift+H. Leave empty for none.",
@@ -103,6 +114,11 @@ const en = {
   "overlay.noMap": "No map recorded yet",
   "overlay.each": "each",
   "overlay.addedToLoot": "Added to map loot",
+  "overlay.listings": "{count} similar listings",
+  "overlay.gear.loading": "searching…",
+  "overlay.gear.noOffers": "no similar listings",
+  "overlay.gear.limited": "trade limit reached – one moment",
+  "overlay.gear.failed": "trade site not reachable",
   "overlay.compare": "Comparison",
   "overlay.loot": "Loot",
 

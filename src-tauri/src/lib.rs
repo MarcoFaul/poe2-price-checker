@@ -1,3 +1,4 @@
+mod gear;
 mod hover;
 mod ninja;
 mod overlay;
@@ -31,6 +32,8 @@ pub struct AppState {
     pub ninja: NinjaClient,
     pub tracker: Mutex<TrackerRuntime>,
     pub prices: Mutex<Option<PriceIndex>>,
+    /// Gear prices from the trade site.
+    pub trade: gear::Trade,
     /// True while a price check is running.
     pub checking: AtomicBool,
     /// Registered hotkey ids and what they do.
@@ -112,7 +115,11 @@ fn delete_run(app: AppHandle, state: State<'_, AppState>, run_id: u64) {
         // The newest run may still be in progress; removing it while the
         // player is inside would attach its time to the run before it.
         let in_progress = runtime.tracker.in_map()
-            && runtime.tracker.runs.last().is_some_and(|run| run.id == run_id);
+            && runtime
+                .tracker
+                .runs
+                .last()
+                .is_some_and(|run| run.id == run_id);
         if !in_progress {
             runtime.tracker.runs.retain(|run| run.id != run_id);
         }
@@ -185,7 +192,9 @@ fn on_hotkey(app: &AppHandle, id: u32) {
         Some(HotkeyAction::PriceCheck) => {
             pricecheck::trigger(app.clone(), settings.price_hotkey, false)
         }
-        Some(HotkeyAction::LootCheck) => pricecheck::trigger(app.clone(), settings.loot_hotkey, true),
+        Some(HotkeyAction::LootCheck) => {
+            pricecheck::trigger(app.clone(), settings.loot_hotkey, true)
+        }
         None => {}
     }
 }
@@ -216,6 +225,7 @@ pub fn run() {
             ninja: NinjaClient::new(),
             tracker: Mutex::new(TrackerRuntime::default()),
             prices: Mutex::new(None),
+            trade: gear::Trade::new(),
             checking: AtomicBool::new(false),
             hotkeys: Mutex::new(Vec::new()),
         })
@@ -231,11 +241,23 @@ pub fn run() {
 
             if let Ok(dir) = app.path().app_cache_dir() {
                 state.ninja.set_cache_dir(dir.join("ninja"));
+                state.trade.set_cache_dir(dir.join("trade"));
             }
 
             overlay::start(handle.clone());
             tracker::start(handle.clone());
             hover::start(handle.clone());
+
+            // Modifier texts and base types for gear searches: retry until
+            // loaded, then refresh once a day.
+            let trade_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let loaded = trade_handle.state::<AppState>().trade.load_data().await;
+                    let wait = if loaded.is_ok() { 24 * 3600 } else { 60 };
+                    tokio::time::sleep(Duration::from_secs(wait)).await;
+                }
+            });
 
             // Keep the price list for price checks warm.
             tauri::async_runtime::spawn(async move {

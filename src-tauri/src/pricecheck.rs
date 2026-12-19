@@ -5,6 +5,7 @@
 //! to the game on a timer or without a key press.
 
 use crate::{
+    gear,
     tracker::{self, LootItem},
     AppState,
 };
@@ -89,7 +90,11 @@ pub fn parse_item(text: &str) -> Option<ParsedItem> {
         .find_map(|line| line.strip_prefix("Level: "))
         .and_then(digits);
 
-    Some(ParsedItem { names, quantity, level })
+    Some(ParsedItem {
+        names,
+        quantity,
+        level,
+    })
 }
 
 impl ParsedItem {
@@ -150,10 +155,15 @@ pub async fn refresh_index(app: &AppHandle) {
         .unwrap()
         .clone()
         .filter(|old| old.league == league)
-        .unwrap_or_else(|| PriceIndex { league: league.clone(), ..Default::default() });
+        .unwrap_or_else(|| PriceIndex {
+            league: league.clone(),
+            ..Default::default()
+        });
 
     for category in CATEGORIES {
-        let Ok(overview) = state.ninja.overview(&league, category, false).await else { continue };
+        let Ok(overview) = state.ninja.overview(&league, category, false).await else {
+            continue;
+        };
         if category == "Currency" {
             index.exalted_per_divine = overview.exalted_per_divine;
             index.chaos_per_divine = overview.chaos_per_divine;
@@ -161,7 +171,11 @@ pub async fn refresh_index(app: &AppHandle) {
         for entry in overview.entries {
             index.entries.insert(
                 entry.name.to_lowercase(),
-                IndexEntry { name: entry.name, image: entry.image, divine: entry.divine },
+                IndexEntry {
+                    name: entry.name,
+                    image: entry.image,
+                    divine: entry.divine,
+                },
             );
         }
     }
@@ -171,7 +185,8 @@ pub async fn refresh_index(app: &AppHandle) {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PriceResult {
-    /// "ok", "noItem" (nothing under the cursor), "noPrice" or "noMap".
+    /// "ok", "noItem" (nothing under the cursor), "noPrice", "noMap", or
+    /// for gear "noOffers", "limited" and "failed".
     pub status: &'static str,
     pub name: String,
     pub image: Option<String>,
@@ -181,6 +196,8 @@ pub struct PriceResult {
     pub exalted_per_divine: f64,
     pub chaos_per_divine: f64,
     pub added_to_loot: bool,
+    /// Gear only: the number of similar listings the estimate comes from.
+    pub listings: Option<u32>,
     /// Cursor position relative to the overlay window, in physical pixels.
     pub x: f64,
     pub y: f64,
@@ -204,9 +221,13 @@ fn send_copy(hotkey: &str) -> Result<(), String> {
     // Pressing and releasing it here would stop the next hotkey press from
     // registering until they let go of Ctrl.
     if !ctrl_held {
-        enigo.key(Key::Control, Direction::Press).map_err(|e| e.to_string())?;
+        enigo
+            .key(Key::Control, Direction::Press)
+            .map_err(|e| e.to_string())?;
     }
-    let copied = enigo.key(Key::Unicode('c'), Direction::Click).map_err(|e| e.to_string());
+    let copied = enigo
+        .key(Key::Unicode('c'), Direction::Click)
+        .map_err(|e| e.to_string());
     if !ctrl_held {
         let _ = enigo.key(Key::Control, Direction::Release);
     }
@@ -269,6 +290,7 @@ fn check(app: &AppHandle, hotkey: &str, add_to_loot: bool) -> PriceResult {
         exalted_per_divine,
         chaos_per_divine,
         added_to_loot: false,
+        listings: None,
         x,
         y,
         at: SystemTime::now()
@@ -277,15 +299,41 @@ fn check(app: &AppHandle, hotkey: &str, add_to_loot: bool) -> PriceResult {
             .unwrap_or(0),
     };
 
-    let Some(item) = copy_hovered_item(hotkey).as_deref().and_then(parse_item) else {
+    let Some(text) = copy_hovered_item(hotkey) else {
+        return result;
+    };
+    let Some(item) = parse_item(&text) else {
         return result;
     };
     result.name = item.names.join(" ");
     result.quantity = item.quantity;
 
-    let found = state.prices.lock().unwrap().as_ref().and_then(|index| index.lookup(&item).cloned());
+    let found = state
+        .prices
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|index| index.lookup(&item).cloned());
     let Some(entry) = found else {
         result.status = "noPrice";
+        // Not a listed item: gear is priced from similar trade listings.
+        let gear_prices = state.settings.lock().unwrap().gear_prices;
+        let gear = state
+            .trade
+            .data()
+            .filter(|_| gear_prices && !add_to_loot)
+            .and_then(|data| gear::from_clipboard(&text, &data));
+        if let Some(gear) = gear {
+            let quote = gear::quote_blocking(app, &gear);
+            result.name = gear.label;
+            result.quantity = 1;
+            result.status = quote.status();
+            if let gear::Quote::Priced(price) = quote {
+                result.unit_divine = price.divine;
+                result.total_divine = price.divine;
+                result.listings = Some(price.listings);
+            }
+        }
         return result;
     };
     result.status = "ok";
@@ -327,7 +375,9 @@ pub fn trigger(app: AppHandle, hotkey: String, add_to_loot: bool) {
     thread::spawn(move || {
         let result = check(&app, &hotkey, add_to_loot);
         let _ = app.emit("price-check", result);
-        app.state::<AppState>().checking.store(false, Ordering::SeqCst);
+        app.state::<AppState>()
+            .checking
+            .store(false, Ordering::SeqCst);
     });
 }
 
@@ -345,7 +395,11 @@ mod tests {
                 .map(|(name, divine)| {
                     (
                         name.to_lowercase(),
-                        IndexEntry { name: name.to_string(), image: None, divine: *divine },
+                        IndexEntry {
+                            name: name.to_string(),
+                            image: None,
+                            divine: *divine,
+                        },
                     )
                 })
                 .collect(),
@@ -404,13 +458,17 @@ mod tests {
             "Item Class: Uncut Skill Gems\nRarity: Currency\nUncut Skill Gem\n--------\nLevel: 16\n--------\nCreates a Skill Gem\n",
         )
         .unwrap();
-        assert_eq!(index.lookup(&item).unwrap().name, "Uncut Skill Gem (Level 16)");
+        assert_eq!(
+            index.lookup(&item).unwrap().name,
+            "Uncut Skill Gem (Level 16)"
+        );
     }
 
     #[test]
     fn unknown_items_have_no_price() {
         let index = index(&[("Exalted Orb", 0.004)]);
-        let item = parse_item("Item Class: Rings\nRarity: Rare\nGloom Loop\nGold Ring\n--------\n").unwrap();
+        let item = parse_item("Item Class: Rings\nRarity: Rare\nGloom Loop\nGold Ring\n--------\n")
+            .unwrap();
         assert!(index.lookup(&item).is_none());
     }
 }

@@ -49,6 +49,17 @@ const de: Messages = {
   "settings.hoverPrices": "Preise beim Hovern",
   "settings.hoverPrices.hint":
     "Zeigt den Preis direkt neben dem Gegenstand, sobald du im Spiel mit der Maus darüber fährst – ohne Tastendruck. Der Name wird vom Bildschirm gelesen; es wird nichts an das Spiel gesendet. Bisher nur unter Windows.",
+  "settings.showRates": "Wechselkurse im Overlay",
+  "settings.showRates.hint": "Zeigt oben im Spiel, was 1 Divine Orb wert ist.",
+  "settings.showComparison": "Vergleichsliste",
+  "settings.showComparison.hint":
+    "Listet die per Hotkey geprüften Gegenstände der letzten Minute, den besten zuerst.",
+  "settings.gearPrices": "Gear-Preise",
+  "settings.gearPrices.hint":
+    "Schätzt seltene, magische und einzigartige Ausrüstung anhand ähnlicher Angebote auf der offiziellen Handelsseite. Die Seite erlaubt nur wenige Suchen pro Minute.",
+  "settings.gearTolerance": "Gear-Toleranz (%)",
+  "settings.gearTolerance.hint":
+    "So weit dürfen die Werte ähnlicher Angebote unter denen deines Gegenstands liegen. 10 ist ein guter Start; mehr findet mehr Angebote.",
   "settings.displayCurrency": "Anzeigewährung",
   "settings.hotkey": "Overlay-Hotkey",
   "settings.hotkey.hint":
@@ -108,6 +119,11 @@ const de: Messages = {
   "overlay.noMap": "Noch keine Map aufgezeichnet",
   "overlay.each": "pro Stück",
   "overlay.addedToLoot": "Zum Map-Loot hinzugefügt",
+  "overlay.listings": "{count} ähnliche Angebote",
+  "overlay.gear.loading": "suche…",
+  "overlay.gear.noOffers": "keine ähnlichen Angebote",
+  "overlay.gear.limited": "Handels-Limit erreicht – einen Moment",
+  "overlay.gear.failed": "Handelsseite nicht erreichbar",
   "overlay.compare": "Vergleich",
   "overlay.loot": "Loot",
 

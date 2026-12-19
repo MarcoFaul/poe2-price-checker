@@ -49,6 +49,17 @@ const fr: Messages = {
   "settings.hoverPrices": "Prix au survol",
   "settings.hoverPrices.hint":
     "Affiche le prix à côté d'un objet dès que vous le survolez en jeu, sans appuyer sur une touche. Le nom est lu à l'écran ; rien n'est envoyé au jeu. Windows uniquement pour l'instant.",
+  "settings.showRates": "Taux de change dans l'overlay",
+  "settings.showRates.hint": "Affiche en haut du jeu ce que vaut 1 Divine Orb.",
+  "settings.showComparison": "Liste de comparaison",
+  "settings.showComparison.hint":
+    "Liste les objets vérifiés au raccourci dans la dernière minute, le meilleur en premier.",
+  "settings.gearPrices": "Prix de l'équipement",
+  "settings.gearPrices.hint":
+    "Estime l'équipement rare, magique et unique à partir d'offres similaires sur le site de commerce officiel. Le site n'autorise que quelques recherches par minute.",
+  "settings.gearTolerance": "Tolérance équipement (%)",
+  "settings.gearTolerance.hint":
+    "Les valeurs des offres similaires peuvent être inférieures d'autant à celles de votre objet. 10 est un bon début ; plus haut trouve plus d'offres.",
   "settings.displayCurrency": "Monnaie d'affichage",
   "settings.hotkey": "Raccourci de l'overlay",
   "settings.hotkey.hint":
@@ -107,6 +118,11 @@ const fr: Messages = {
   "overlay.noMap": "Aucune carte enregistrée",
   "overlay.each": "l'unité",
   "overlay.addedToLoot": "Ajouté au butin de la carte",
+  "overlay.listings": "{count} offres similaires",
+  "overlay.gear.loading": "recherche…",
+  "overlay.gear.noOffers": "aucune offre similaire",
+  "overlay.gear.limited": "limite du commerce atteinte – un instant",
+  "overlay.gear.failed": "site de commerce injoignable",
   "overlay.compare": "Comparaison",
   "overlay.loot": "Butin",
 

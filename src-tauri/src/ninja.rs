@@ -208,7 +208,9 @@ impl NinjaClient {
     }
 
     fn write_disk(&self, key: &str, overview: &Overview) {
-        let Some(path) = self.disk_path(key) else { return };
+        let Some(path) = self.disk_path(key) else {
+            return;
+        };
         if let Some(dir) = path.parent() {
             let _ = fs::create_dir_all(dir);
         }

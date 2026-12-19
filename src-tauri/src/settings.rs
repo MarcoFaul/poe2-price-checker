@@ -15,6 +15,15 @@ pub struct Settings {
     pub overlay_enabled: bool,
     /// Show prices next to item names the game draws, without a key press.
     pub hover_prices: bool,
+    /// Show the exchange rates of 1 Divine Orb at the top of the game.
+    pub show_rates: bool,
+    /// Show the list comparing the items checked with the hotkey.
+    pub show_comparison: bool,
+    /// Estimate gear prices from similar listings on the trade site.
+    pub gear_prices: bool,
+    /// How far below the item's own values, in percent, similar listings
+    /// may be.
+    pub gear_tolerance: u32,
     /// Global hotkey that toggles the overlay, e.g. "Alt+Shift+H".
     pub overlay_hotkey: String,
     /// Global hotkey for a price check of the hovered item.
@@ -35,6 +44,10 @@ impl Default for Settings {
             display_currency: "auto".into(),
             overlay_enabled: true,
             hover_prices: true,
+            show_rates: false,
+            show_comparison: false,
+            gear_prices: true,
+            gear_tolerance: 10,
             overlay_hotkey: "Alt+Shift+H".into(),
             price_hotkey: "Ctrl+D".into(),
             loot_hotkey: "Ctrl+G".into(),

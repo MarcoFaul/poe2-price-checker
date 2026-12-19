@@ -104,6 +104,62 @@ export function SettingsPanel({ settings, update }: Props) {
         <small>{t("settings.hoverPrices.hint")}</small>
       </div>
 
+      <div className="field">
+        <label className="switch">
+          <span>{t("settings.showRates")}</span>
+          <input
+            type="checkbox"
+            checked={settings.showRates}
+            onChange={(e) => update({ showRates: e.target.checked })}
+          />
+          <span className="switch-track" />
+        </label>
+        <small>{t("settings.showRates.hint")}</small>
+      </div>
+
+      <div className="field">
+        <label className="switch">
+          <span>{t("settings.showComparison")}</span>
+          <input
+            type="checkbox"
+            checked={settings.showComparison}
+            onChange={(e) => update({ showComparison: e.target.checked })}
+          />
+          <span className="switch-track" />
+        </label>
+        <small>{t("settings.showComparison.hint")}</small>
+      </div>
+
+      <div className="field">
+        <label className="switch">
+          <span>{t("settings.gearPrices")}</span>
+          <input
+            type="checkbox"
+            checked={settings.gearPrices}
+            onChange={(e) => update({ gearPrices: e.target.checked })}
+          />
+          <span className="switch-track" />
+        </label>
+        <small>{t("settings.gearPrices.hint")}</small>
+      </div>
+
+      <label className="field">
+        <span>{t("settings.gearTolerance")}</span>
+        <input
+          type="number"
+          min={0}
+          max={50}
+          step={5}
+          value={settings.gearTolerance}
+          disabled={!settings.gearPrices}
+          onChange={(e) => {
+            const value = Math.round(Number(e.target.value));
+            if (Number.isFinite(value)) update({ gearTolerance: Math.min(Math.max(value, 0), 50) });
+          }}
+        />
+        <small>{t("settings.gearTolerance.hint")}</small>
+      </label>
+
       {FIELDS.map(({ key, label, hint }) => (
         <label className="field" key={key}>
           <span>{t(label)}</span>

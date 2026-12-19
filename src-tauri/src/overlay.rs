@@ -69,7 +69,12 @@ mod platform {
 
     /// Client area of `hwnd` in screen pixels: (x, y, width, height).
     fn client_rect(hwnd: HWND) -> Option<(i32, i32, i32, i32)> {
-        let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let mut rect = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
         let mut origin = POINT { x: 0, y: 0 };
         unsafe {
             if IsIconic(hwnd) != 0
@@ -91,7 +96,10 @@ mod platform {
             let game = find_window(&title);
             let overlay = find_window(OVERLAY_TITLE);
 
-            let mut state = GameState { tracking: true, ..Default::default() };
+            let mut state = GameState {
+                tracking: true,
+                ..Default::default()
+            };
             let mut rect = None;
             if !game.is_null() {
                 state.running = true;
@@ -160,7 +168,14 @@ mod platform {
                 }
                 shown = enabled;
             }
-            publish(&app, GameState { running: false, focused: false, tracking: false });
+            publish(
+                &app,
+                GameState {
+                    running: false,
+                    focused: false,
+                    tracking: false,
+                },
+            );
             thread::sleep(POLL);
         }
     }

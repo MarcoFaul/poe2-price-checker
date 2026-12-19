@@ -40,7 +40,7 @@ export function Overlay({ settings }: { settings: Settings }) {
             <span className="hud-sep" />
           </>
         )}
-        {data && (
+        {settings.showRates && data && (
           <>
             <span className="hud-label">{t("overlay.rates")}</span>
             <span className="hud-value">{formatAmount(data.exaltedPerDivine, locale)} Ex</span>
@@ -50,7 +50,7 @@ export function Overlay({ settings }: { settings: Settings }) {
         )}
       </div>
 
-      {compare.length >= 2 && (
+      {settings.showComparison && compare.length >= 2 && (
         <div className="compare">
           <div className="compare-title">{t("overlay.compare")}</div>
           {compare.map((item, index) => (
@@ -69,12 +69,7 @@ export function Overlay({ settings }: { settings: Settings }) {
 
       {settings.hoverPrices &&
         hover?.tags.map((tag, index) => (
-          <HoverPrice
-            key={index}
-            tag={tag}
-            total={price(tag.totalDivine, hover)}
-            unit={price(tag.unitDivine, hover)}
-          />
+          <HoverPrice key={index} tag={tag} total={price(tag.totalDivine, hover)} />
         ))}
 
       {latest && <PriceCard result={latest} price={price} />}
@@ -90,22 +85,25 @@ function overlayZoom(): number {
   return Math.min(Math.max(window.innerHeight / 1080, 1), 2.5);
 }
 
-/** A small price tag right after an item name the game is showing. */
-function HoverPrice({ tag, total, unit }: { tag: HoverTag; total: string; unit: string }) {
+/** A small price tag next to the base stats of the item the game is showing. */
+function HoverPrice({ tag, total }: { tag: HoverTag; total: string }) {
+  const { t } = useI18n();
   const scale = (window.devicePixelRatio || 1) * overlayZoom();
   const width = window.innerWidth / overlayZoom();
   const top = (tag.y + tag.height / 2) / scale;
-  const after = (tag.x + tag.width) / scale + 12;
-  // Near the right edge the tag goes in front of the name instead.
+  const after = (tag.x + tag.width) / scale + 10;
+  // Near the right edge the tag goes in front of the text instead.
   const style =
-    after > width - 170 ? { top, right: width - tag.x / scale + 12 } : { top, left: after };
+    after > width - 170 ? { top, right: width - tag.x / scale + 10 } : { top, left: after };
   return (
     <div className="hover-tag" style={style}>
-      <span className="hover-total">{total}</span>
-      {tag.quantity > 1 && (
-        <span className="hover-unit">
-          {tag.quantity} × {unit}
+      {tag.status === "ok" ? (
+        <span className="hover-total">
+          {tag.kind === "gear" ? "≈ " : ""}
+          {total}
         </span>
+      ) : (
+        <span className="hover-unit">{t(`overlay.gear.${tag.status}`)}</span>
       )}
     </div>
   );
@@ -136,7 +134,13 @@ function PriceCard({
             {result.image && <img src={result.image} alt="" />}
             <span className="price-name">{result.name}</span>
           </div>
-          <div className="price-total">{price(result.totalDivine, result)}</div>
+          <div className="price-total">
+            {result.listings !== null ? "≈ " : ""}
+            {price(result.totalDivine, result)}
+          </div>
+          {result.listings !== null && (
+            <div className="price-unit">{t("overlay.listings", { count: result.listings })}</div>
+          )}
           {result.quantity > 1 && (
             <div className="price-unit">
               {result.quantity} × {price(result.unitDivine, result)} {t("overlay.each")}
@@ -149,7 +153,9 @@ function PriceCard({
         <div className="price-note warn">
           {result.status === "noPrice"
             ? t("overlay.noPrice", { name: result.name })
-            : t("overlay.noItem")}
+            : result.status === "noItem" || result.status === "noMap" || result.status === "ok"
+              ? t("overlay.noItem")
+              : `${result.name}: ${t(`overlay.gear.${result.status}`)}`}
         </div>
       )}
     </div>

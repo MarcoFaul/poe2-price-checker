@@ -10,6 +10,11 @@ export interface Settings {
   displayCurrency: DisplayCurrency;
   overlayEnabled: boolean;
   hoverPrices: boolean;
+  showRates: boolean;
+  showComparison: boolean;
+  gearPrices: boolean;
+  /** Percent below the item's own values that similar listings may be. */
+  gearTolerance: number;
   overlayHotkey: string;
   priceHotkey: string;
   lootHotkey: string;
@@ -57,12 +62,18 @@ export interface HoverTag {
   quantity: number;
   unitDivine: number;
   totalDivine: number;
-  /** Box of the recognised name inside the game window, physical pixels. */
+  /** Where the price goes: the tooltip line below the name, physical pixels. */
   x: number;
   y: number;
   width: number;
   height: number;
+  kind: "item" | "gear";
+  status: "ok" | GearStatus;
+  /** Gear: number of similar listings. */
+  listings: number;
 }
+
+export type GearStatus = "loading" | "noOffers" | "limited" | "failed";
 
 export interface HoverPrices {
   tags: HoverTag[];
@@ -71,7 +82,7 @@ export interface HoverPrices {
 }
 
 export interface PriceResult {
-  status: "ok" | "noItem" | "noPrice" | "noMap";
+  status: "ok" | "noItem" | "noPrice" | "noMap" | GearStatus;
   name: string;
   image: string | null;
   quantity: number;
@@ -80,6 +91,8 @@ export interface PriceResult {
   exaltedPerDivine: number;
   chaosPerDivine: number;
   addedToLoot: boolean;
+  /** Gear only: number of similar listings the estimate comes from. */
+  listings: number | null;
   /** Cursor position inside the overlay window, in physical pixels. */
   x: number;
   y: number;

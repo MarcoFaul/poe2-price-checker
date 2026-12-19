@@ -50,7 +50,12 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 /// Parses "2026/12/17 20:32:49" at the start of a log line.
 fn parse_timestamp(line: &str) -> Option<(i64, String)> {
     let b = line.as_bytes();
-    if b.len() < 19 || b[4] != b'/' || b[7] != b'/' || b[10] != b' ' || b[13] != b':' || b[16] != b':'
+    if b.len() < 19
+        || b[4] != b'/'
+        || b[7] != b'/'
+        || b[10] != b' '
+        || b[13] != b':'
+        || b[16] != b':'
     {
         return None;
     }
@@ -100,7 +105,10 @@ fn is_safe_zone(code: &str) -> bool {
 /// "MapBloomingField" -> "Blooming Field". Used until the game logs the
 /// area's display name.
 fn prettify(code: &str) -> String {
-    let code = code.strip_prefix("Map").filter(|s| !s.is_empty()).unwrap_or(code);
+    let code = code
+        .strip_prefix("Map")
+        .filter(|s| !s.is_empty())
+        .unwrap_or(code);
     let mut out = String::new();
     let mut prev_lower = false;
     for c in code.chars() {
@@ -156,7 +164,11 @@ pub struct Tracker {
 impl Tracker {
     pub fn from_runs(runs: Vec<MapRun>) -> Self {
         let next_id = runs.iter().map(|r| r.id + 1).max().unwrap_or(1);
-        Self { runs, next_id, ..Default::default() }
+        Self {
+            runs,
+            next_id,
+            ..Default::default()
+        }
     }
 
     pub fn in_map(&self) -> bool {
@@ -171,7 +183,9 @@ impl Tracker {
     }
 
     fn leave(&mut self, ts: i64) -> bool {
-        let Some(since) = self.inside_since.take() else { return false };
+        let Some(since) = self.inside_since.take() else {
+            return false;
+        };
         if let Some(run) = self.runs.last_mut() {
             run.duration_secs += (ts - since).max(0) as u64;
         }
@@ -247,7 +261,9 @@ impl Tracker {
     /// Adds loot to the most recent run. Logging the same item again
     /// replaces the earlier entry, so re-checking a stack never counts twice.
     pub fn add_loot(&mut self, item: LootItem) -> bool {
-        let Some(run) = self.runs.last_mut() else { return false };
+        let Some(run) = self.runs.last_mut() else {
+            return false;
+        };
         match run.loot.iter_mut().find(|entry| entry.name == item.name) {
             Some(entry) => *entry = item,
             None => run.loot.push(item),
@@ -287,14 +303,24 @@ impl TrackerRuntime {
             in_map: self.tracker.in_map(),
             elapsed_secs: current.as_ref().map(|r| r.duration_secs).unwrap_or(0) + live,
             character_level: self.tracker.character_level,
-            runs: self.tracker.runs.iter().rev().take(SNAPSHOT_RUNS).cloned().collect(),
+            runs: self
+                .tracker
+                .runs
+                .iter()
+                .rev()
+                .take(SNAPSHOT_RUNS)
+                .cloned()
+                .collect(),
             current,
         }
     }
 }
 
 fn runs_path(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_data_dir().ok().map(|dir| dir.join("runs.json"))
+    app.path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("runs.json"))
 }
 
 fn load_runs(app: &AppHandle) -> Vec<MapRun> {
@@ -364,7 +390,12 @@ pub fn find_client_log(override_path: Option<&str>) -> Option<PathBuf> {
     }
     for root in &steam_roots {
         for library in steam_libraries(root) {
-            installs.push(library.join("steamapps").join("common").join("Path of Exile 2"));
+            installs.push(
+                library
+                    .join("steamapps")
+                    .join("common")
+                    .join("Path of Exile 2"),
+            );
         }
     }
 
@@ -376,8 +407,12 @@ pub fn find_client_log(override_path: Option<&str>) -> Option<PathBuf> {
 
 /// Reads complete lines appended to the log since `pos`.
 fn read_new_lines(path: &Path, pos: &mut u64, partial: &mut Vec<u8>) -> Vec<String> {
-    let Ok(mut file) = File::open(path) else { return Vec::new() };
-    let Ok(len) = file.metadata().map(|m| m.len()) else { return Vec::new() };
+    let Ok(mut file) = File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(len) = file.metadata().map(|m| m.len()) else {
+        return Vec::new();
+    };
     if len < *pos {
         // The log was truncated or replaced.
         *pos = 0;
@@ -404,7 +439,9 @@ fn read_new_lines(path: &Path, pos: &mut u64, partial: &mut Vec<u8>) -> Vec<Stri
 /// Imports the end of an existing log so the history is not empty on the
 /// first start.
 fn backfill(path: &Path, tracker: &mut Tracker) {
-    let Ok(len) = fs::metadata(path).map(|m| m.len()) else { return };
+    let Ok(len) = fs::metadata(path).map(|m| m.len()) else {
+        return;
+    };
     let mut pos = len.saturating_sub(BACKFILL_BYTES);
     let mut partial = Vec::new();
     let mut lines = read_new_lines(path, &mut pos, &mut partial);
@@ -472,7 +509,9 @@ pub fn start(app: AppHandle) {
             {
                 let mut runtime = state.tracker.lock().unwrap();
                 for line in lines {
-                    let Some(parsed) = parse_line(&line) else { continue };
+                    let Some(parsed) = parse_line(&line) else {
+                        continue;
+                    };
                     let is_area = matches!(parsed.kind, LogKind::Area { .. });
                     if runtime.tracker.handle(&parsed) {
                         changed = true;
@@ -510,7 +549,11 @@ mod tests {
         assert_eq!(area.day, "2026-12-17");
         assert_eq!(
             area.kind,
-            LogKind::Area { level: 71, code: "MapCabaret".into(), seed: 26254068 }
+            LogKind::Area {
+                level: 71,
+                code: "MapCabaret".into(),
+                seed: 26254068
+            }
         );
 
         let scene = parse_line(
@@ -610,7 +653,9 @@ mod tests {
         assert!(!t.add_loot(item(1)), "no run yet");
         feed(
             &mut t,
-            &[r#"2026/12/17 20:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapSteppe" with seed 1"#],
+            &[
+                r#"2026/12/17 20:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapSteppe" with seed 1"#,
+            ],
         );
         assert!(t.add_loot(item(5)));
         assert!(t.add_loot(item(8)));
@@ -623,12 +668,16 @@ mod tests {
         let mut t = Tracker::default();
         feed(
             &mut t,
-            &[r#"2026/12/17 20:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapSteppe" with seed 1"#],
+            &[
+                r#"2026/12/17 20:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapSteppe" with seed 1"#,
+            ],
         );
         let mut restored = Tracker::from_runs(t.runs.clone());
         feed(
             &mut restored,
-            &[r#"2026/12/17 21:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapMire" with seed 9"#],
+            &[
+                r#"2026/12/17 21:00:00 1 a [DEBUG Client 1] Generating level 71 area "MapMire" with seed 9"#,
+            ],
         );
         assert_eq!(restored.runs[1].id, restored.runs[0].id + 1);
     }
