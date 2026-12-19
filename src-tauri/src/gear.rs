@@ -8,6 +8,10 @@
 //! The trade site limits how often it may be asked. Results are cached, and
 //! when the limit is near the app waits instead of asking.
 
+// Screen reading is only wired up on Windows so far; elsewhere parts of this
+// module are compiled but not called yet.
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
 use crate::pricecheck::PriceIndex;
 use serde::Serialize;
 use serde_json::{json, Value};

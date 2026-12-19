@@ -10,6 +10,10 @@
 //! Text recognition is only wired up on Windows so far. Elsewhere the price
 //! check hotkey remains the way to get a price.
 
+// Screen reading is only wired up on Windows so far; elsewhere parts of this
+// module are compiled but not called yet.
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
 use crate::gear::{self, GearItem, TradeData};
 use crate::pricecheck::PriceIndex;
 use serde::Serialize;
