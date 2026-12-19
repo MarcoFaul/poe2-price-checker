@@ -1,5 +1,12 @@
 import type { HoverTag, PriceResult, Settings } from "../lib/api";
-import { formatAmount, formatPrice, toPrice } from "../lib/format";
+import {
+  formatAmount,
+  formatPrice,
+  toPrice,
+  UNIT_LABEL,
+  type Price,
+  type Unit,
+} from "../lib/format";
 import { useHoverPrices, useLeagues, useOverview, usePriceChecks, useTracker } from "../lib/hooks";
 import { formatDuration, runProfit } from "../lib/stats";
 import { useI18n } from "../i18n";
@@ -20,6 +27,13 @@ export function Overlay({ settings }: { settings: Settings }) {
   const rates = data ?? { exaltedPerDivine: 0, chaosPerDivine: 0 };
   const price = (divine: number, r = rates) =>
     formatPrice(toPrice(divine, settings.displayCurrency, r), locale);
+  // Pictures of the three currencies prices are shown in.
+  const icon = (name: string) => data?.entries.find((e) => e.name === name)?.image ?? null;
+  const icons: Record<Unit, string | null> = {
+    divine: icon("Divine Orb"),
+    exalted: icon("Exalted Orb"),
+    chaos: icon("Chaos Orb"),
+  };
   const run = tracker.current;
   const compare = [...recent].sort((a, b) => b.totalDivine - a.totalDivine);
 
@@ -69,7 +83,12 @@ export function Overlay({ settings }: { settings: Settings }) {
 
       {settings.hoverPrices &&
         hover?.tags.map((tag, index) => (
-          <HoverPrice key={index} tag={tag} total={price(tag.totalDivine, hover)} />
+          <HoverPrice
+            key={index}
+            tag={tag}
+            price={toPrice(tag.totalDivine, settings.displayCurrency, hover)}
+            icons={icons}
+          />
         ))}
 
       {latest && <PriceCard result={latest} price={price} />}
@@ -85,23 +104,36 @@ function overlayZoom(): number {
   return Math.min(Math.max(window.innerHeight / 1080, 1), 2.5);
 }
 
-/** A small price tag next to the base stats of the item the game is showing. */
-function HoverPrice({ tag, total }: { tag: HoverTag; total: string }) {
-  const { t } = useI18n();
+/** The price next to the type line of the item the game is showing. */
+function HoverPrice({
+  tag,
+  price,
+  icons,
+}: {
+  tag: HoverTag;
+  price: Price;
+  icons: Record<Unit, string | null>;
+}) {
+  const { locale, t } = useI18n();
   const scale = (window.devicePixelRatio || 1) * overlayZoom();
   const width = window.innerWidth / overlayZoom();
   const top = (tag.y + tag.height / 2) / scale;
   const after = (tag.x + tag.width) / scale + 10;
-  // Near the right edge the tag goes in front of the text instead.
+  // Near the right edge the price goes in front of the text instead.
   const style =
-    after > width - 170 ? { top, right: width - tag.x / scale + 10 } : { top, left: after };
+    after > width - 120 ? { top, right: width - tag.x / scale + 10 } : { top, left: after };
+  const image = icons[price.unit];
   return (
     <div className="hover-tag" style={style}>
       {tag.status === "ok" ? (
-        <span className="hover-total">
-          {tag.kind === "gear" ? "≈ " : ""}
-          {total}
-        </span>
+        <>
+          {image && <img src={image} alt="" />}
+          <span className="hover-total">
+            {tag.kind === "gear" ? "≈ " : ""}
+            {formatAmount(price.amount, locale)}
+            {image ? "" : ` ${UNIT_LABEL[price.unit]}`}
+          </span>
+        </>
       ) : (
         <span className="hover-unit">{t(`overlay.gear.${tag.status}`)}</span>
       )}

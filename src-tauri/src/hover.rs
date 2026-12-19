@@ -168,6 +168,37 @@ fn anchor(lines: &[TextLine], head: usize, body: &[usize]) -> (f64, f64, f64, f6
     (line.x, line.y, line.width, line.height)
 }
 
+/// Like [`anchor`], for gear: the line naming the item type ("Boots"),
+/// right below the base type. That short word is sometimes not recognised;
+/// then its place is worked out from the base type line above it, so the
+/// price does not slip down to "Quality" or a modifier.
+fn type_anchor(
+    lines: &[TextLine],
+    head: usize,
+    body: &[usize],
+    scale: f64,
+) -> (f64, f64, f64, f64) {
+    let name = &lines[head];
+    let type_line = body.first().map(|i| &lines[*i]).filter(|line| {
+        !line.text.contains(':')
+            && !line.text.chars().any(|c| c.is_ascii_digit())
+            && line.y - (name.y + name.height) < name.height * 1.6
+    });
+    match type_line {
+        Some(line) => (line.x, line.y, line.width, line.height),
+        None => {
+            let width = 90.0 * scale;
+            let centre = name.x + name.width / 2.0;
+            (
+                centre - width / 2.0,
+                name.y + name.height * 1.75,
+                width,
+                name.height * 0.9,
+            )
+        }
+    }
+}
+
 /// Screen text is read a little differently every time, and every reading
 /// would be a new trade search. This settles on one reading per item: the
 /// second look at the same item decides, and later looks reuse it.
@@ -235,7 +266,7 @@ pub fn find_gear(
             .filter(|l| (l.x + l.width / 2.0 - centre).abs() < 60.0 * scale + l.width * 0.2)
             .max_by(|a, b| a.y.total_cmp(&b.y));
         let item = gear::from_screen(above.map(|l| l.text.as_str()), &name.text, &texts, data)?;
-        Some((item, anchor(lines, head, &body)))
+        Some((item, type_anchor(lines, head, &body, scale)))
     })
 }
 
@@ -769,8 +800,9 @@ mod tests {
             find_gear(&lines(&texts), &data, 1.0).unwrap()
         };
         let (first, anchor) = read("VENCEANCE WHORL", &["REQUIRES: LEVEL 52", "+42 LIFE"]);
-        // The price goes next to the first line below the base type.
-        assert_eq!(anchor.1, 80.0);
+        // No type line was read: the price goes where it would be, not
+        // next to the requirements.
+        assert!(anchor.1 > 80.0 && anchor.1 < 100.0);
         let (second, _) = read(
             "VENGEANCE WHORL",
             &[
@@ -786,6 +818,14 @@ mod tests {
         let settled = memory.settle(second.clone()).unwrap();
         assert_eq!(settled, second);
         assert_eq!(settled.modifier_count(), 2);
+        // Without a recognised type line the price still goes where it would be.
+        let (_, anchor) = read("VENGEANCE WHORL", &["QUALITY: +20%", "+42 TO MAXIMUM LIFE"]);
+        assert!(anchor.1 > 40.0 + 30.0 && anchor.1 < 120.0);
+        let (_, anchor) = read(
+            "VENGEANCE WHORL",
+            &["RING", "QUALITY: +20%", "+42 TO MAXIMUM LIFE"],
+        );
+        assert_eq!(anchor.1, 80.0);
         // A worse later reading of the same item changes nothing.
         assert_eq!(memory.settle(third), Some(second));
     }
