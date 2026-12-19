@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   api,
   type GameState,
+  type HoverPrices,
   type League,
   type Overview,
   type PriceResult,
@@ -156,6 +157,18 @@ export function usePriceChecks(): { latest: PriceResult | null; recent: PriceRes
     latest: latest && now - latest.at <= CARD_MS ? latest : null,
     recent: checks,
   };
+}
+
+/** Prices for the item names currently visible around the cursor. */
+export function useHoverPrices(): HoverPrices | null {
+  const [prices, setPrices] = useState<HoverPrices | null>(null);
+  useEffect(() => {
+    const unlisten = listen<HoverPrices>("hover-prices", (e) => setPrices(e.payload));
+    return () => {
+      unlisten.then((off) => off());
+    };
+  }, []);
+  return prices;
 }
 
 export interface OverviewState {

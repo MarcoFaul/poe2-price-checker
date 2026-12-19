@@ -8,8 +8,12 @@ Runs on Windows, Linux and macOS.
 
 ## Features
 
-- **Price check** – hover an item in the game and press `Ctrl+D`: its unit
-  price and the value of the whole stack appear next to the cursor.
+- **Hover prices** – hover an item in the game and its price appears next to
+  the item's name, with the value of the whole stack. No key press needed.
+  Works wherever the game shows an item name: inventory, stash, vendors,
+  Ritual, Expedition. (Windows only for now.)
+- **Price check hotkey** – press `Ctrl+D` on an item for a larger card next
+  to the cursor. Works on every system.
 - **Comparison list** – check several items within a minute (Ritual favours,
   Expedition rewards, vendor offers) and the overlay ranks them by value and
   highlights the best one.
@@ -42,7 +46,11 @@ Price data comes from [poe.ninja](https://poe.ninja).
 Exile Ledger only uses information the game gives to any player:
 
 - it reads **no game memory** and injects nothing into the game,
-- one key press by you triggers exactly one `Ctrl+C` (the game's own
+- hover prices read item names **from the screen**: while the game has focus
+  the app takes a picture of the game window and runs the operating system's
+  text recognition on it. The picture stays in memory and is never stored or
+  sent anywhere, and nothing is sent to the game,
+- for the hotkeys, one key press by you triggers exactly one `Ctrl+C` (the game's own
   "copy item" function) – nothing is sent on a timer or on its own,
 - map tracking reads the game's `Client.txt` log file,
 - it asks the operating system where the game window is.
@@ -89,8 +97,8 @@ All three can be changed in the settings.
 
 | System        | State |
 | ------------- | ----- |
-| Windows       | Tested. The overlay follows the game window and hides when the game loses focus. |
-| Linux / macOS | Experimental and untested by the maintainers. The overlay covers the primary monitor while enabled, and hotkeys are not limited to the game window. On Linux the price check needs X11 (XWayland works). If `Client.txt` is not found, set its path in the settings. |
+| Windows       | Tested. The overlay follows the game window and hides when the game loses focus. Hover prices use the text recognition built into Windows 10/11; it needs at least one language with text recognition installed (the Windows display language normally has it). |
+| Linux / macOS | Experimental and untested by the maintainers. No hover prices yet – use the price check hotkey. The overlay covers the primary monitor while enabled, and hotkeys are not limited to the game window. On Linux the price check needs X11 (XWayland works). If `Client.txt` is not found, set its path in the settings. |
 
 ## Build from source
 
@@ -119,7 +127,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 One-time setup:
 
 1. The updater endpoint in `src-tauri/tauri.conf.json` points at
-   `github.com/Faulmarco/exile-ledger`. Change it if the repository lives
+   `github.com/Faulmarco/poe2-price-checker`. Change it if the repository lives
    somewhere else.
 2. Add the updater signing key as repository secrets
    `TAURI_SIGNING_PRIVATE_KEY` (content of the private key file) and

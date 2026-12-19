@@ -46,6 +46,9 @@ const de: Messages = {
 
   "settings.language": "Sprache",
   "settings.language.auto": "Systemsprache",
+  "settings.hoverPrices": "Preise beim Hovern",
+  "settings.hoverPrices.hint":
+    "Zeigt den Preis direkt neben dem Gegenstand, sobald du im Spiel mit der Maus darüber fährst – ohne Tastendruck. Der Name wird vom Bildschirm gelesen; es wird nichts an das Spiel gesendet. Bisher nur unter Windows.",
   "settings.displayCurrency": "Anzeigewährung",
   "settings.hotkey": "Overlay-Hotkey",
   "settings.hotkey.hint":

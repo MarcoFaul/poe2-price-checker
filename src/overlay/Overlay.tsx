@@ -1,6 +1,6 @@
-import type { PriceResult, Settings } from "../lib/api";
+import type { HoverTag, PriceResult, Settings } from "../lib/api";
 import { formatAmount, formatPrice, toPrice } from "../lib/format";
-import { useLeagues, useOverview, usePriceChecks, useTracker } from "../lib/hooks";
+import { useHoverPrices, useLeagues, useOverview, usePriceChecks, useTracker } from "../lib/hooks";
 import { formatDuration, runProfit } from "../lib/stats";
 import { useI18n } from "../i18n";
 
@@ -15,6 +15,7 @@ export function Overlay({ settings }: { settings: Settings }) {
   const { data } = useOverview(league, "Currency");
   const tracker = useTracker();
   const { latest, recent } = usePriceChecks();
+  const hover = useHoverPrices();
 
   const rates = data ?? { exaltedPerDivine: 0, chaosPerDivine: 0 };
   const price = (divine: number, r = rates) =>
@@ -66,6 +67,16 @@ export function Overlay({ settings }: { settings: Settings }) {
         </div>
       )}
 
+      {settings.hoverPrices &&
+        hover?.tags.map((tag, index) => (
+          <HoverPrice
+            key={index}
+            tag={tag}
+            total={price(tag.totalDivine, hover)}
+            unit={price(tag.unitDivine, hover)}
+          />
+        ))}
+
       {latest && <PriceCard result={latest} price={price} />}
     </div>
   );
@@ -77,6 +88,27 @@ export function Overlay({ settings }: { settings: Settings }) {
  */
 function overlayZoom(): number {
   return Math.min(Math.max(window.innerHeight / 1080, 1), 2.5);
+}
+
+/** A small price tag right after an item name the game is showing. */
+function HoverPrice({ tag, total, unit }: { tag: HoverTag; total: string; unit: string }) {
+  const scale = (window.devicePixelRatio || 1) * overlayZoom();
+  const width = window.innerWidth / overlayZoom();
+  const top = (tag.y + tag.height / 2) / scale;
+  const after = (tag.x + tag.width) / scale + 12;
+  // Near the right edge the tag goes in front of the name instead.
+  const style =
+    after > width - 170 ? { top, right: width - tag.x / scale + 12 } : { top, left: after };
+  return (
+    <div className="hover-tag" style={style}>
+      <span className="hover-total">{total}</span>
+      {tag.quantity > 1 && (
+        <span className="hover-unit">
+          {tag.quantity} × {unit}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function PriceCard({

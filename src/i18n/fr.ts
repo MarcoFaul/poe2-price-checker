@@ -46,6 +46,9 @@ const fr: Messages = {
 
   "settings.language": "Langue",
   "settings.language.auto": "Langue du système",
+  "settings.hoverPrices": "Prix au survol",
+  "settings.hoverPrices.hint":
+    "Affiche le prix à côté d'un objet dès que vous le survolez en jeu, sans appuyer sur une touche. Le nom est lu à l'écran ; rien n'est envoyé au jeu. Windows uniquement pour l'instant.",
   "settings.displayCurrency": "Monnaie d'affichage",
   "settings.hotkey": "Raccourci de l'overlay",
   "settings.hotkey.hint":

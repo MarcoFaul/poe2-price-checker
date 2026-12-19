@@ -44,6 +44,9 @@ const en = {
 
   "settings.language": "Language",
   "settings.language.auto": "System language",
+  "settings.hoverPrices": "Hover prices",
+  "settings.hoverPrices.hint":
+    "Shows the price next to an item as soon as you hover it in the game, without pressing a key. The name is read from the screen; nothing is sent to the game. Windows only for now.",
   "settings.displayCurrency": "Display currency",
   "settings.hotkey": "Overlay hotkey",
   "settings.hotkey.hint": "Shows or hides the overlay, e.g. Alt+Shift+H. Leave empty for none.",

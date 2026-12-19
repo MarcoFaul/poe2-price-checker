@@ -808,6 +808,31 @@ button.ghost:hover:not(:disabled) {
   padding: 10px 12px;
 }
 
+.hover-tag {
+  position: fixed;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 9px;
+  background: rgba(14, 17, 22, 0.94);
+  border: 1px solid rgba(79, 209, 181, 0.7);
+  border-radius: 7px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hover-total {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--value);
+}
+
+.hover-unit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .price-head {
   display: flex;
   align-items: center;

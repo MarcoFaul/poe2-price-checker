@@ -13,6 +13,8 @@ pub struct Settings {
     /// "auto", "divine", "exalted" or "chaos".
     pub display_currency: String,
     pub overlay_enabled: bool,
+    /// Show prices next to item names the game draws, without a key press.
+    pub hover_prices: bool,
     /// Global hotkey that toggles the overlay, e.g. "Alt+Shift+H".
     pub overlay_hotkey: String,
     /// Global hotkey for a price check of the hovered item.
@@ -32,6 +34,7 @@ impl Default for Settings {
             league: None,
             display_currency: "auto".into(),
             overlay_enabled: true,
+            hover_prices: true,
             overlay_hotkey: "Alt+Shift+H".into(),
             price_hotkey: "Ctrl+D".into(),
             loot_hotkey: "Ctrl+G".into(),

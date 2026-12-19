@@ -91,6 +91,19 @@ export function SettingsPanel({ settings, update }: Props) {
         </select>
       </label>
 
+      <div className="field">
+        <label className="switch">
+          <span>{t("settings.hoverPrices")}</span>
+          <input
+            type="checkbox"
+            checked={settings.hoverPrices}
+            onChange={(e) => update({ hoverPrices: e.target.checked })}
+          />
+          <span className="switch-track" />
+        </label>
+        <small>{t("settings.hoverPrices.hint")}</small>
+      </div>
+
       {FIELDS.map(({ key, label, hint }) => (
         <label className="field" key={key}>
           <span>{t(label)}</span>

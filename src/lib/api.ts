@@ -9,6 +9,7 @@ export interface Settings {
   league: string | null;
   displayCurrency: DisplayCurrency;
   overlayEnabled: boolean;
+  hoverPrices: boolean;
   overlayHotkey: string;
   priceHotkey: string;
   lootHotkey: string;
@@ -48,6 +49,25 @@ export interface TrackerSnapshot {
   current: MapRun | null;
   /** Most recent first. */
   runs: MapRun[];
+}
+
+/** A price drawn next to an item name the game shows. */
+export interface HoverTag {
+  name: string;
+  quantity: number;
+  unitDivine: number;
+  totalDivine: number;
+  /** Box of the recognised name inside the game window, physical pixels. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface HoverPrices {
+  tags: HoverTag[];
+  exaltedPerDivine: number;
+  chaosPerDivine: number;
 }
 
 export interface PriceResult {

@@ -1,3 +1,4 @@
+mod hover;
 mod ninja;
 mod overlay;
 mod pricecheck;
@@ -234,6 +235,7 @@ pub fn run() {
 
             overlay::start(handle.clone());
             tracker::start(handle.clone());
+            hover::start(handle.clone());
 
             // Keep the price list for price checks warm.
             tauri::async_runtime::spawn(async move {
