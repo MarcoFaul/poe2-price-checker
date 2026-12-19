@@ -127,7 +127,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 One-time setup:
 
 1. The updater endpoint in `src-tauri/tauri.conf.json` points at
-   `github.com/Faulmarco/poe2-price-checker`. Change it if the repository lives
+   `github.com/MarcoFaul/poe2-price-checker`. Change it if the repository lives
    somewhere else.
 2. Add the updater signing key as repository secrets
    `TAURI_SIGNING_PRIVATE_KEY` (content of the private key file) and
