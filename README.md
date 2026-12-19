@@ -118,8 +118,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 One-time setup:
 
-1. In `src-tauri/tauri.conf.json`, replace `OWNER` in the updater endpoint
-   with the GitHub user or organisation that hosts the repository.
+1. The updater endpoint in `src-tauri/tauri.conf.json` points at
+   `github.com/Faulmarco/exile-ledger`. Change it if the repository lives
+   somewhere else.
 2. Add the updater signing key as repository secrets
    `TAURI_SIGNING_PRIVATE_KEY` (content of the private key file) and
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if the key has none).

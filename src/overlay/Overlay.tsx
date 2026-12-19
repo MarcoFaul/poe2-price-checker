@@ -23,7 +23,7 @@ export function Overlay({ settings }: { settings: Settings }) {
   const compare = [...recent].sort((a, b) => b.totalDivine - a.totalDivine);
 
   return (
-    <>
+    <div style={{ zoom: overlayZoom() }}>
       <div className="hud">
         {tracker.inMap && run && (
           <>
@@ -67,8 +67,16 @@ export function Overlay({ settings }: { settings: Settings }) {
       )}
 
       {latest && <PriceCard result={latest} price={price} />}
-    </>
+    </div>
   );
+}
+
+/**
+ * The overlay is designed for a 1080p game window and grows with larger
+ * ones, so it stays readable at 1440p and 4K.
+ */
+function overlayZoom(): number {
+  return Math.min(Math.max(window.innerHeight / 1080, 1), 2.5);
 }
 
 function PriceCard({
@@ -79,10 +87,13 @@ function PriceCard({
   price: (divine: number, rates?: PriceResult) => string;
 }) {
   const { t } = useI18n();
-  // The backend reports physical pixels; CSS works in logical ones.
-  const scale = window.devicePixelRatio || 1;
-  const left = Math.min(Math.max(result.x / scale + 18, 8), window.innerWidth - CARD_WIDTH - 8);
-  const top = Math.min(Math.max(result.y / scale + 18, 8), window.innerHeight - CARD_HEIGHT - 8);
+  // The backend reports physical pixels; positions inside the zoomed overlay
+  // are in logical pixels divided by the zoom.
+  const scale = (window.devicePixelRatio || 1) * overlayZoom();
+  const width = window.innerWidth / overlayZoom();
+  const height = window.innerHeight / overlayZoom();
+  const left = Math.min(Math.max(result.x / scale + 18, 8), width - CARD_WIDTH - 8);
+  const top = Math.min(Math.max(result.y / scale + 18, 8), height - CARD_HEIGHT - 8);
   const priced = result.unitDivine > 0;
 
   return (

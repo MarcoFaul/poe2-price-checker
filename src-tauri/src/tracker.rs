@@ -217,7 +217,9 @@ impl Tracker {
                 true
             }
             LogKind::Scene(name) => {
-                if !self.awaiting_scene || !self.in_map() || name == "(null)" {
+                // The game logs placeholders like "(null)" and "(unknown)"
+                // while an area loads.
+                if !self.awaiting_scene || !self.in_map() || name.starts_with('(') {
                     return false;
                 }
                 if let Some(run) = self.runs.last_mut() {
@@ -558,6 +560,7 @@ mod tests {
                 r#"2026/12/17 20:30:00 1 a [DEBUG Client 1] Generating level 65 area "HideoutLimestone" with seed 1"#,
                 r#"2026/12/17 20:32:49 1 a [DEBUG Client 1] Generating level 71 area "MapCabaret" with seed 26254068"#,
                 "2026/12/17 20:32:50 1 a [INFO Client 1] [SCENE] Set Source [(null)]",
+                "2026/12/17 20:32:50 1 a [INFO Client 1] [SCENE] Set Source [(unknown)]",
                 "2026/12/17 20:32:50 1 a [INFO Client 1] [SCENE] Set Source [Cabaret]",
                 "2026/12/17 20:35:00 1 a [INFO Client 1] : Hero has been slain.",
                 // Back to the hideout for 60 s: the timer pauses.
