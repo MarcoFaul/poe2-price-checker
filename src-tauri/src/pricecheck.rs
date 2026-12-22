@@ -185,8 +185,9 @@ pub async fn refresh_index(app: &AppHandle) {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PriceResult {
-    /// "ok", "noItem" (nothing under the cursor), "noPrice", "noMap", or
-    /// for gear "noOffers", "limited" and "failed".
+    /// "ok", "noItem" (nothing under the cursor), "noPrice", "noMap", for
+    /// gear "noOffers", "limited" and "failed", and after recording an item
+    /// as worn "worn" or "notGear".
     pub status: &'static str,
     pub name: String,
     pub image: Option<String>,
@@ -374,6 +375,59 @@ pub fn trigger(app: AppHandle, hotkey: String, add_to_loot: bool) {
     }
     thread::spawn(move || {
         let result = check(&app, &hotkey, add_to_loot);
+        let _ = app.emit("price-check", result);
+        app.state::<AppState>()
+            .checking
+            .store(false, Ordering::SeqCst);
+    });
+}
+
+fn record_worn(app: &AppHandle, hotkey: &str) -> PriceResult {
+    let (x, y) = cursor_in_overlay(app);
+    let mut result = PriceResult {
+        status: "noItem",
+        name: String::new(),
+        image: None,
+        quantity: 0,
+        unit_divine: 0.0,
+        total_divine: 0.0,
+        exalted_per_divine: 0.0,
+        chaos_per_divine: 0.0,
+        added_to_loot: false,
+        listings: None,
+        x,
+        y,
+        at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0),
+    };
+    let Some(text) = copy_hovered_item(hotkey) else {
+        return result;
+    };
+    let Some(item) = parse_item(&text) else {
+        return result;
+    };
+    result.name = item.names.join(" ");
+    result.status = match crate::build::record_worn(app, &text) {
+        Some(_) => "worn",
+        None => "notGear",
+    };
+    result
+}
+
+/// Records the hovered item as worn; see [`trigger`] for the rules.
+pub fn trigger_worn(app: AppHandle, hotkey: String) {
+    let state = app.state::<AppState>();
+    let game = *state.game.lock().unwrap();
+    if game.tracking && !game.focused {
+        return;
+    }
+    if state.checking.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    thread::spawn(move || {
+        let result = record_worn(&app, &hotkey);
         let _ = app.emit("price-check", result);
         app.state::<AppState>()
             .checking

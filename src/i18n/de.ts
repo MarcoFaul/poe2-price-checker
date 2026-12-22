@@ -81,6 +81,88 @@ const de: Messages = {
   "settings.logPath.hint":
     "Leer lassen, um die üblichen Installationsordner zu durchsuchen. Die Datei liegt im Spielordner unter logs.",
 
+  "tab.build": "Build",
+  "settings.wornHotkey": "Hotkey für angelegtes Gear",
+  "settings.wornHotkey.hint":
+    "Merkt sich den Gegenstand unter dem Mauszeiger als angelegt, für den Vergleich mit deinem Build-Guide. Einmal auf jedem angelegten Teil drücken.",
+  "overlay.gear.worn": "als angelegt gemerkt",
+  "overlay.gear.notGear": "kein Ausrüstungsteil",
+  "build.title":
+    "Build-Guide",
+  "build.intro":
+    "Füge den Link eines Mobalytics-Build-Guides für Path of Exile 2 ein. Die App liest, welches Gear der Guide vorsieht, und zeigt, welcher deiner Slots am weitesten davon entfernt ist.",
+  "build.load":
+    "Guide laden",
+  "build.loading":
+    "Lädt…",
+  "build.reload":
+    "Neu laden",
+  "build.remove":
+    "Entfernen",
+  "build.variant":
+    "Stufe",
+  "build.howto":
+    "Fahre im Spiel über jedes angelegte Teil und drücke {hotkey}. Die Slots stehen in der Reihenfolge, in der sie am weitesten vom Guide entfernt sind.",
+  "build.caveat":
+    "Verglichen werden Modifikatoren, kein Schaden: Modifikatoren, die Schaden erhöhen, zählen dreifach, aber es wird kein Schaden berechnet.",
+  "build.notReady":
+    "Die Modifikator-Liste der Handelsseite lädt noch; der Vergleich erscheint gleich.",
+  "build.guide":
+    "Guide:",
+  "build.yours":
+    "Deins:",
+  "build.notRecorded":
+    "noch nicht erfasst",
+  "build.unique":
+    "Unique",
+  "build.next":
+    "Nächstes Upgrade",
+  "build.covered":
+    "erfüllt",
+  "build.covered.hint":
+    "Wie viel vom Guide-Item dein Teil abdeckt; Modifikatoren, die Schaden erhöhen, zählen dreifach.",
+  "build.damage":
+    "Schaden",
+  "build.have":
+    "{have} von {want}",
+  "build.trade":
+    "Im Handel suchen",
+  "build.forget":
+    "Teil vergessen",
+  "build.state.ok":
+    "Vorhanden",
+  "build.state.low":
+    "Niedriger als im Guide",
+  "build.state.missing":
+    "Fehlt",
+  "build.state.unknown":
+    "Nicht verglichen",
+  "build.error.notGuide":
+    "Das ist kein Link zu einem Mobalytics-Build-Guide für Path of Exile 2.",
+  "build.error.timeout":
+    "Die Seite hat nicht rechtzeitig geantwortet. Versuch es noch einmal.",
+  "build.error.noBuild":
+    "Auf dieser Seite wurde kein Gear gefunden.",
+  "build.slot.helmet":
+    "Helm",
+  "build.slot.body":
+    "Rüstung",
+  "build.slot.gloves":
+    "Handschuhe",
+  "build.slot.boots":
+    "Stiefel",
+  "build.slot.belt":
+    "Gürtel",
+  "build.slot.amulet":
+    "Amulett",
+  "build.slot.leftRing":
+    "Ring 1",
+  "build.slot.rightRing":
+    "Ring 2",
+  "build.slot.mainHand":
+    "Waffe",
+  "build.slot.offHand":
+    "Nebenhand",
   "tab.maps": "Maps",
   "tab.statistics": "Statistik",
 

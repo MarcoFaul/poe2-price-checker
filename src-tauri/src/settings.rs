@@ -30,6 +30,8 @@ pub struct Settings {
     pub price_hotkey: String,
     /// Like `price_hotkey`, and also logs the item as loot of the last map.
     pub loot_hotkey: String,
+    /// Records the hovered item as worn, for the build guide comparison.
+    pub worn_hotkey: String,
     /// Exact title of the game window the overlay attaches to.
     pub game_window_title: String,
     /// Path to the game's `Client.txt`. `None` searches the usual places.
@@ -51,6 +53,7 @@ impl Default for Settings {
             overlay_hotkey: "Alt+Shift+H".into(),
             price_hotkey: "Ctrl+D".into(),
             loot_hotkey: "Ctrl+G".into(),
+            worn_hotkey: "Ctrl+Shift+D".into(),
             game_window_title: "Path of Exile 2".into(),
             client_log_path: None,
         }

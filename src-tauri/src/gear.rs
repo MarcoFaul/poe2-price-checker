@@ -13,7 +13,7 @@
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 use crate::pricecheck::PriceIndex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, VecDeque},
@@ -432,6 +432,81 @@ impl GearItem {
     }
 }
 
+/// One modifier of an item: which one, and how much of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemMod {
+    /// The trade site's id, e.g. "explicit.stat_3299347043".
+    pub id: String,
+    pub value: Option<f64>,
+}
+
+/// An item the player wears, for comparing with a build guide.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WornItem {
+    pub name: String,
+    /// The game's "Item Class" line, e.g. "Gloves".
+    pub class: String,
+    pub unique: bool,
+    pub mods: Vec<ItemMod>,
+}
+
+impl TradeData {
+    /// The modifier a line of item text stands for. `local` says whether
+    /// the item is a weapon or armour piece.
+    pub fn item_mod(&self, line: &str, local: bool) -> Option<ItemMod> {
+        let filter = self.resolve(line, local, false)?;
+        Some(ItemMod {
+            id: filter.id,
+            value: filter.value,
+        })
+    }
+
+    /// A unique item's proper name and base type.
+    pub fn unique(&self, name: &str) -> Option<(&str, &str)> {
+        self.uniques
+            .get(&name_key(name))
+            .map(|(name, base)| (name.as_str(), base.as_str()))
+    }
+}
+
+/// Reads any worn item from the text the game copies for Ctrl+C.
+pub fn read_worn(text: &str, data: &TradeData) -> Option<WornItem> {
+    let text = text.replace("\r\n", "\n");
+    let mut sections = text.split("\n--------\n");
+    let header: Vec<&str> = sections.next()?.lines().map(str::trim).collect();
+    let field = |name: &str| header.iter().find_map(|line| line.strip_prefix(name));
+    let class = field("Item Class: ")?;
+    let unique = field("Rarity: ")? == "Unique";
+    let names: Vec<&str> = header
+        .iter()
+        .copied()
+        .filter(|line| !line.is_empty() && !line.contains(": "))
+        .collect();
+    if names.is_empty() {
+        return None;
+    }
+    let local = data
+        .bases
+        .get(&name_key(names[names.len() - 1]))
+        .or_else(|| data.base_within(names[names.len() - 1]))
+        .is_some_and(|base| base.local);
+    let mut mods: Vec<ItemMod> = sections
+        .flat_map(str::lines)
+        .filter_map(|line| data.item_mod(line, local))
+        .collect();
+    mods.dedup_by(|a, b| a.id == b.id);
+    Some(WornItem {
+        name: if unique {
+            names[0].to_string()
+        } else {
+            names.join(" ")
+        },
+        class: class.to_string(),
+        unique,
+        mods,
+    })
+}
+
 /// Reads gear from the text the game copies for Ctrl+C on an item.
 pub fn from_clipboard(text: &str, data: &TradeData) -> Option<GearItem> {
     let text = text.replace("\r\n", "\n");
@@ -759,6 +834,20 @@ impl Trade {
             .json()
             .await
             .map_err(|e| e.to_string())
+    }
+
+    /// Runs a search and returns the address of its result page on the
+    /// trade site.
+    pub async fn search_page(&self, league: &str, body: &Value) -> Result<String, String> {
+        if !self.take_search() {
+            return Err("limited".into());
+        }
+        let found = self.search(league, body).await?;
+        let id = found["id"].as_str().ok_or("failed")?;
+        Ok(format!(
+            "https://www.pathofexile.com/trade2/search/poe2/{}/{id}",
+            league.replace(' ', "%20")
+        ))
     }
 
     async fn lookup(

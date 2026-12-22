@@ -18,6 +18,7 @@ export interface Settings {
   overlayHotkey: string;
   priceHotkey: string;
   lootHotkey: string;
+  wornHotkey: string;
   gameWindowTitle: string;
   /** Path to Client.txt; null searches the usual install locations. */
   clientLogPath: string | null;
@@ -73,7 +74,7 @@ export interface HoverTag {
   listings: number;
 }
 
-export type GearStatus = "loading" | "noOffers" | "limited" | "failed";
+export type GearStatus = "loading" | "noOffers" | "limited" | "failed" | "worn" | "notGear";
 
 export interface HoverPrices {
   tags: HoverTag[];
@@ -133,6 +134,40 @@ export interface GameState {
   tracking: boolean;
 }
 
+export interface ModAdvice {
+  text: string;
+  want: number | null;
+  have: number | null;
+  /** The modifier raises damage and weighs more in the comparison. */
+  damage: boolean;
+  state: "ok" | "low" | "missing" | "unknown";
+}
+
+/** One gear slot of the build guide compared with the item worn there. */
+export interface SlotAdvice {
+  slot: string;
+  targetName: string;
+  targetUnique: boolean;
+  /** null: no item recorded for this slot yet. */
+  wornName: string | null;
+  /** Share of the guide's item the worn one covers, 0 to 1. */
+  covered: number;
+  need: number;
+  mods: ModAdvice[];
+  /** Whether a trade search can be made for the guide's item. */
+  searchable: boolean;
+}
+
+export interface BuildView {
+  name: string;
+  url: string;
+  variants: { id: string; title: string }[];
+  active: string;
+  /** Slots, the one furthest from the guide first. */
+  advice: SlotAdvice[];
+  ready: boolean;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<Settings>("set_settings", { settings }),
@@ -143,6 +178,12 @@ export const api = {
   getTracker: () => invoke<TrackerSnapshot>("get_tracker"),
   removeLoot: (runId: number, name: string) => invoke<void>("remove_loot", { runId, name }),
   deleteRun: (runId: number) => invoke<void>("delete_run", { runId }),
+  getBuild: () => invoke<BuildView | null>("get_build"),
+  importBuild: (url: string) => invoke<void>("import_build", { url }),
+  setBuildVariant: (id: string) => invoke<void>("set_build_variant", { id }),
+  removeBuild: () => invoke<void>("remove_build"),
+  forgetWorn: (slot: string | null) => invoke<void>("forget_worn", { slot }),
+  openTrade: (slot: string) => invoke<void>("open_trade", { slot }),
 };
 
 /** Categories poe.ninja serves for PoE2, in display order. */

@@ -182,7 +182,7 @@ function PriceCard({
           {result.status === "noMap" && <div className="price-note warn">{t("overlay.noMap")}</div>}
         </>
       ) : (
-        <div className="price-note warn">
+        <div className={`price-note ${result.status === "worn" ? "ok" : "warn"}`}>
           {result.status === "noPrice"
             ? t("overlay.noPrice", { name: result.name })
             : result.status === "noItem" || result.status === "noMap" || result.status === "ok"

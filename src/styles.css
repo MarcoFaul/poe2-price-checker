@@ -942,3 +942,209 @@ button.ghost:hover:not(:disabled) {
 .hud:empty {
   display: none;
 }
+
+/* ---------- Build guide ---------- */
+
+.build {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.build-intro,
+.build-head {
+  padding: 16px 18px;
+}
+
+.build-intro h1,
+.build-head h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.build-intro p,
+.build-head p {
+  margin: 6px 0;
+  max-width: 760px;
+}
+
+.build-import {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  max-width: 760px;
+}
+
+.build-import input {
+  flex: 1;
+  min-width: 0;
+}
+
+.build-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.build-title h1 {
+  margin: 0;
+}
+
+.build-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+
+.build-slot {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.build-slot.next {
+  border-color: var(--accent);
+}
+
+.build-slot header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.build-rank {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-slot.next .build-rank {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.build-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.build-names h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.build-names p {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.build-next,
+.build-unique,
+.build-damage {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.build-next {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.build-unique {
+  margin-left: 6px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.build-damage {
+  border: 1px solid rgba(241, 199, 107, 0.5);
+  color: var(--value);
+}
+
+.build-covered {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-covered b {
+  font-size: 18px;
+}
+
+.build-covered span {
+  font-size: 12px;
+}
+
+.build-slot ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.build-mod {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.build-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  transform: translateY(-1px);
+}
+
+.build-mod.ok .build-mark {
+  background: var(--up);
+}
+
+.build-mod.low .build-mark {
+  background: var(--value);
+}
+
+.build-mod.missing .build-mark {
+  background: var(--down);
+}
+
+.build-mod.ok .build-mod-text,
+.build-mod.unknown .build-mod-text {
+  color: var(--muted);
+}
+
+.build-mod-note {
+  color: var(--value);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-slot footer {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}

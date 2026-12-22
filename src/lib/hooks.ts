@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   api,
+  type BuildView,
   type GameState,
   type HoverPrices,
   type League,
@@ -51,6 +52,21 @@ export function useGameState(): GameState {
     };
   }, []);
   return state;
+}
+
+/** The build guide and how the recorded gear compares with it. */
+export function useBuild(): BuildView | null {
+  const [build, setBuild] = useState<BuildView | null>(null);
+  useEffect(() => {
+    let active = true;
+    api.getBuild().then((b) => active && setBuild(b));
+    const unlisten = listen<BuildView | null>("build-changed", (e) => setBuild(e.payload));
+    return () => {
+      active = false;
+      unlisten.then((off) => off());
+    };
+  }, []);
+  return build;
 }
 
 export function useLeagues(): League[] {

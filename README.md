@@ -32,6 +32,14 @@ day, profit per hour, average map time, top drops.
 
 ![Map history](docs/maps.png)
 
+### Build guide
+
+Paste the link of a [Mobalytics](https://mobalytics.gg/poe-2) build guide and
+record your equipped items with `Ctrl+Shift+D`. The app lists your gear slots
+with the one furthest from the guide first, shows which modifiers are missing
+or too low, and opens a matching trade search. It compares modifiers and
+weighs damage modifiers higher; it does not calculate damage.
+
 ### Economy
 
 League prices for 14 categories with seven-day trends, search and sorting.
@@ -70,6 +78,8 @@ can be changed in the settings.
   The picture stays in memory and is never stored or sent anywhere.
 - Gear searches send the item's base type and modifiers to the game's own
   trade site – the same search you could do in the browser.
+- A build guide is read by opening its page in a hidden browser window of
+  the app, once per import.
 - The hotkeys use the game's own "copy item" (`Ctrl+C`): one key press, one
   copy. Map tracking reads the game's `Client.txt` log.
 

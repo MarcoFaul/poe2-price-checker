@@ -1,3 +1,4 @@
+mod build;
 mod gear;
 mod hover;
 mod ninja;
@@ -24,6 +25,7 @@ enum HotkeyAction {
     ToggleOverlay,
     PriceCheck,
     LootCheck,
+    RecordWorn,
 }
 
 pub struct AppState {
@@ -34,6 +36,8 @@ pub struct AppState {
     pub prices: Mutex<Option<PriceIndex>>,
     /// Gear prices from the trade site.
     pub trade: gear::Trade,
+    /// The build guide and the gear recorded as worn.
+    pub build: build::Store,
     /// True while a price check is running.
     pub checking: AtomicBool,
     /// Registered hotkey ids and what they do.
@@ -54,7 +58,8 @@ fn set_settings(
     let previous = state.settings.lock().unwrap().clone();
     let hotkeys_changed = previous.overlay_hotkey != settings.overlay_hotkey
         || previous.price_hotkey != settings.price_hotkey
-        || previous.loot_hotkey != settings.loot_hotkey;
+        || previous.loot_hotkey != settings.loot_hotkey
+        || previous.worn_hotkey != settings.worn_hotkey;
     if hotkeys_changed {
         // Reject the change if a new hotkey cannot be registered, and keep
         // the old ones working.
@@ -127,6 +132,42 @@ fn delete_run(app: AppHandle, state: State<'_, AppState>, run_id: u64) {
     tracker::publish(&app);
 }
 
+#[tauri::command]
+fn get_build(app: AppHandle) -> Option<build::BuildView> {
+    build::view(&app)
+}
+
+#[tauri::command]
+async fn import_build(app: AppHandle, url: String) -> Result<(), String> {
+    build::import(&app, url).await
+}
+
+#[tauri::command]
+fn set_build_variant(app: AppHandle, id: String) {
+    build::set_variant(&app, id);
+}
+
+#[tauri::command]
+fn remove_build(app: AppHandle) {
+    build::remove(&app);
+}
+
+#[tauri::command]
+fn forget_worn(app: AppHandle, slot: Option<String>) {
+    build::forget_worn(&app, slot);
+}
+
+/// Searches the trade site for the guide's item of a slot and opens the
+/// result in the system browser.
+#[tauri::command]
+async fn open_trade(app: AppHandle, slot: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = build::trade_page(&app, slot).await?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 fn store_settings(app: &AppHandle, state: &AppState, settings: Settings) -> Result<(), String> {
     settings.save(app)?;
     *state.settings.lock().unwrap() = settings.clone();
@@ -143,6 +184,7 @@ fn register_hotkeys(app: &AppHandle, settings: &Settings) -> Result<(), String> 
         (&settings.overlay_hotkey, HotkeyAction::ToggleOverlay),
         (&settings.price_hotkey, HotkeyAction::PriceCheck),
         (&settings.loot_hotkey, HotkeyAction::LootCheck),
+        (&settings.worn_hotkey, HotkeyAction::RecordWorn),
     ];
     let mut result = Ok(());
     for (hotkey, action) in wanted {
@@ -195,6 +237,9 @@ fn on_hotkey(app: &AppHandle, id: u32) {
         Some(HotkeyAction::LootCheck) => {
             pricecheck::trigger(app.clone(), settings.loot_hotkey, true)
         }
+        Some(HotkeyAction::RecordWorn) => {
+            pricecheck::trigger_worn(app.clone(), settings.worn_hotkey)
+        }
         None => {}
     }
 }
@@ -219,6 +264,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState {
             settings: Mutex::new(Settings::default()),
             game: Mutex::new(GameState::default()),
@@ -226,6 +272,7 @@ pub fn run() {
             tracker: Mutex::new(TrackerRuntime::default()),
             prices: Mutex::new(None),
             trade: gear::Trade::new(),
+            build: build::Store::default(),
             checking: AtomicBool::new(false),
             hotkeys: Mutex::new(Vec::new()),
         })
@@ -239,6 +286,9 @@ pub fn run() {
             }
             *state.settings.lock().unwrap() = settings;
 
+            if let Ok(dir) = app.path().app_config_dir() {
+                state.build.load(dir.join("build.json"));
+            }
             if let Ok(dir) = app.path().app_cache_dir() {
                 state.ninja.set_cache_dir(dir.join("ninja"));
                 state.trade.set_cache_dir(dir.join("trade"));
@@ -254,6 +304,8 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 loop {
                     let loaded = trade_handle.state::<AppState>().trade.load_data().await;
+                    // The build comparison needs these lists.
+                    let _ = trade_handle.emit("build-changed", build::view(&trade_handle));
                     let wait = if loaded.is_ok() { 24 * 3600 } else { 60 };
                     tokio::time::sleep(Duration::from_secs(wait)).await;
                 }
@@ -282,7 +334,13 @@ pub fn run() {
             get_overview,
             get_tracker,
             remove_loot,
-            delete_run
+            delete_run,
+            get_build,
+            import_build,
+            set_build_variant,
+            remove_build,
+            forget_worn,
+            open_trade
         ])
         .run(tauri::generate_context!())
         .expect("error while running Exile Ledger");

@@ -13,6 +13,7 @@ interface Draft {
   overlayHotkey: string;
   priceHotkey: string;
   lootHotkey: string;
+  wornHotkey: string;
   gameWindowTitle: string;
   clientLogPath: string;
 }
@@ -21,6 +22,7 @@ const toDraft = (s: Settings): Draft => ({
   overlayHotkey: s.overlayHotkey,
   priceHotkey: s.priceHotkey,
   lootHotkey: s.lootHotkey,
+  wornHotkey: s.wornHotkey,
   gameWindowTitle: s.gameWindowTitle,
   clientLogPath: s.clientLogPath ?? "",
 });
@@ -28,6 +30,7 @@ const toDraft = (s: Settings): Draft => ({
 const FIELDS: { key: keyof Draft; label: MessageKey; hint: MessageKey }[] = [
   { key: "priceHotkey", label: "settings.priceHotkey", hint: "settings.priceHotkey.hint" },
   { key: "lootHotkey", label: "settings.lootHotkey", hint: "settings.lootHotkey.hint" },
+  { key: "wornHotkey", label: "settings.wornHotkey", hint: "settings.wornHotkey.hint" },
   { key: "overlayHotkey", label: "settings.hotkey", hint: "settings.hotkey.hint" },
   { key: "gameWindowTitle", label: "settings.windowTitle", hint: "settings.windowTitle.hint" },
   { key: "clientLogPath", label: "settings.logPath", hint: "settings.logPath.hint" },
@@ -51,6 +54,7 @@ export function SettingsPanel({ settings, update }: Props) {
         overlayHotkey: draft.overlayHotkey.trim(),
         priceHotkey: draft.priceHotkey.trim(),
         lootHotkey: draft.lootHotkey.trim(),
+        wornHotkey: draft.wornHotkey.trim(),
         gameWindowTitle: draft.gameWindowTitle.trim(),
         clientLogPath: draft.clientLogPath.trim() || null,
       });

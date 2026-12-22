@@ -3,13 +3,14 @@ import type { Settings } from "../lib/api";
 import { formatAmount } from "../lib/format";
 import { useGameState, useLeagues, useOverview, useTracker } from "../lib/hooks";
 import { useI18n } from "../i18n";
+import { BuildGuide } from "./BuildGuide";
 import { Economy } from "./Economy";
 import { Maps } from "./Maps";
 import { SettingsPanel } from "./SettingsPanel";
 import { Statistics } from "./Statistics";
 import { UpdateBanner } from "./UpdateBanner";
 
-const TABS = ["maps", "statistics", "economy", "settings"] as const;
+const TABS = ["maps", "statistics", "economy", "build", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 interface Props {
@@ -93,6 +94,7 @@ export function Dashboard({ settings, update }: Props) {
           <Statistics tracker={tracker} rates={currency.data} settings={settings} />
         )}
         {tab === "economy" && <Economy league={league} settings={settings} update={update} />}
+        {tab === "build" && <BuildGuide settings={settings} />}
         {tab === "settings" && <SettingsPanel settings={settings} update={update} />}
       </main>
     </div>

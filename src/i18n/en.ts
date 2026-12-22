@@ -77,6 +77,88 @@ const en = {
   "settings.logPath.hint":
     "Leave empty to search the usual install folders. The file is in the game folder under logs.",
 
+  "tab.build": "Build",
+  "settings.wornHotkey": "Hotkey for worn gear",
+  "settings.wornHotkey.hint":
+    "Records the item under the cursor as worn, for the comparison with your build guide. Press it once on every piece you have equipped.",
+  "overlay.gear.worn": "recorded as worn",
+  "overlay.gear.notGear": "not a piece of gear",
+  "build.title":
+    "Build guide",
+  "build.intro":
+    "Paste the link of a Mobalytics build guide for Path of Exile 2. The app reads which gear the guide asks for and shows which of your slots is furthest from it.",
+  "build.load":
+    "Load guide",
+  "build.loading":
+    "Loading…",
+  "build.reload":
+    "Reload",
+  "build.remove":
+    "Remove",
+  "build.variant":
+    "Stage",
+  "build.howto":
+    "In the game, hover each piece you have equipped and press {hotkey}. Slots are listed with the one furthest from the guide first.",
+  "build.caveat":
+    "This compares modifiers, not damage: modifiers that raise damage count three times, but no damage is calculated.",
+  "build.notReady":
+    "The trade site's modifier list is still loading; the comparison appears in a moment.",
+  "build.guide":
+    "Guide:",
+  "build.yours":
+    "Yours:",
+  "build.notRecorded":
+    "not recorded yet",
+  "build.unique":
+    "Unique",
+  "build.next":
+    "Next upgrade",
+  "build.covered":
+    "covered",
+  "build.covered.hint":
+    "How much of the guide's item yours covers; modifiers that raise damage count three times.",
+  "build.damage":
+    "Damage",
+  "build.have":
+    "{have} of {want}",
+  "build.trade":
+    "Search on trade site",
+  "build.forget":
+    "Forget item",
+  "build.state.ok":
+    "You have this",
+  "build.state.low":
+    "Lower than the guide",
+  "build.state.missing":
+    "Missing",
+  "build.state.unknown":
+    "Not compared",
+  "build.error.notGuide":
+    "This is not a link to a Mobalytics build guide for Path of Exile 2.",
+  "build.error.timeout":
+    "The page did not answer in time. Try again.",
+  "build.error.noBuild":
+    "No gear was found on this page.",
+  "build.slot.helmet":
+    "Helmet",
+  "build.slot.body":
+    "Body armour",
+  "build.slot.gloves":
+    "Gloves",
+  "build.slot.boots":
+    "Boots",
+  "build.slot.belt":
+    "Belt",
+  "build.slot.amulet":
+    "Amulet",
+  "build.slot.leftRing":
+    "Ring 1",
+  "build.slot.rightRing":
+    "Ring 2",
+  "build.slot.mainHand":
+    "Weapon",
+  "build.slot.offHand":
+    "Off-hand",
   "tab.maps": "Maps",
   "tab.statistics": "Statistics",
 
