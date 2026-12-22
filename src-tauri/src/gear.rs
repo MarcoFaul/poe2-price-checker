@@ -32,7 +32,17 @@ const USER_AGENT: &str = concat!(
 );
 /// Reference lists (modifier texts, base types) are reloaded after a day.
 const DATA_TTL: Duration = Duration::from_secs(24 * 3600);
+/// How long "no offers" is believed.
 const PRICE_TTL: Duration = Duration::from_secs(600);
+/// How long a found price is kept, also across restarts.
+const SAVED_SECS: u64 = 24 * 60 * 60;
+const SAVED_FILE: &str = "gear-prices.json";
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
 const FAILURE_TTL: Duration = Duration::from_secs(30);
 /// Searches allowed per time window, kept below the site's own limits
 /// (5 in 10 s, 15 in 60 s, 30 in 300 s).
@@ -361,6 +371,7 @@ impl GearItem {
     }
 
     /// How many modifiers the search will ask for.
+    #[cfg(test)]
     pub fn modifier_count(&self) -> usize {
         self.filters.len()
     }
@@ -542,6 +553,9 @@ pub struct Trade {
     searches: Mutex<VecDeque<Instant>>,
     blocked_until: Mutex<Option<Instant>>,
     cache_dir: Mutex<Option<PathBuf>>,
+    /// Prices found, by search and by item name ("name:…"), with the time
+    /// they were found (Unix seconds). Kept on disk.
+    saved: Mutex<HashMap<String, (GearPrice, u64)>>,
 }
 
 impl Trade {
@@ -557,11 +571,67 @@ impl Trade {
             searches: Mutex::new(VecDeque::new()),
             blocked_until: Mutex::new(None),
             cache_dir: Mutex::new(None),
+            saved: Mutex::new(HashMap::new()),
         }
     }
 
     pub fn set_cache_dir(&self, dir: PathBuf) {
+        let stored: Option<HashMap<String, (f64, u32, u64)>> =
+            fs::read_to_string(dir.join(SAVED_FILE))
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok());
+        let now = unix_now();
+        *self.saved.lock().unwrap() = stored
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(_, (_, _, at))| now.saturating_sub(*at) < SAVED_SECS)
+            .map(|(key, (divine, listings, at))| (key, (GearPrice { divine, listings }, at)))
+            .collect();
         *self.cache_dir.lock().unwrap() = Some(dir);
+    }
+
+    fn saved(&self, key: &str) -> Option<GearPrice> {
+        let saved = self.saved.lock().unwrap();
+        let (price, at) = saved.get(key)?;
+        (unix_now().saturating_sub(*at) < SAVED_SECS).then_some(*price)
+    }
+
+    fn save(&self, keys: &[String], price: GearPrice) {
+        let now = unix_now();
+        let mut saved = self.saved.lock().unwrap();
+        saved.retain(|_, (_, at)| now.saturating_sub(*at) < SAVED_SECS);
+        for key in keys {
+            saved.insert(key.clone(), (price, now));
+        }
+        let Some(dir) = self.cache_dir.lock().unwrap().clone() else {
+            return;
+        };
+        let stored: HashMap<&String, (f64, u32, u64)> = saved
+            .iter()
+            .map(|(key, (price, at))| (key, (price.divine, price.listings, *at)))
+            .collect();
+        let _ = fs::create_dir_all(&dir);
+        if let Ok(text) = serde_json::to_string(&stored) {
+            let _ = fs::write(dir.join(SAVED_FILE), text);
+        }
+    }
+
+    /// The price found earlier for the item with this name, if any. Names
+    /// read from the screen may be off by a letter or two.
+    pub fn remembered(&self, label: &str) -> Option<GearPrice> {
+        let wanted = name_key(label);
+        let now = unix_now();
+        let saved = self.saved.lock().unwrap();
+        saved
+            .iter()
+            .filter(|(_, (_, at))| now.saturating_sub(*at) < SAVED_SECS)
+            .filter_map(|(key, (price, _))| {
+                let name = key.strip_prefix("name:")?;
+                let distance = edit_distance(name, &wanted, 2);
+                (distance <= 2).then_some((distance, *price))
+            })
+            .min_by_key(|(distance, _)| *distance)
+            .map(|(_, price)| price)
     }
 
     pub fn data(&self) -> Option<Arc<TradeData>> {
@@ -698,17 +768,13 @@ impl Trade {
         index: &PriceIndex,
         data: &TradeData,
     ) -> Result<Option<GearPrice>, String> {
-        let mut found = self
-            .search(&index.league, &item.query(tolerance, None))
-            .await?;
-        // Nothing has every modifier: accept items with most of them.
+        // One search per item. Hardly any listing has every modifier of an
+        // item with many, so those ask for most of them from the start.
         let count = item.filters.len();
-        if found["total"].as_u64() == Some(0) && count >= 3 && self.take_search() {
-            let most = ((count * 3).div_ceil(5)).max(2);
-            found = self
-                .search(&index.league, &item.query(tolerance, Some(most)))
-                .await?;
-        }
+        let at_least = (count >= 3).then(|| (count * 3).div_ceil(5).max(2));
+        let found = self
+            .search(&index.league, &item.query(tolerance, at_least))
+            .await?;
         let total = found["total"].as_u64().unwrap_or(0) as u32;
         let ids: Vec<&str> = found["result"]
             .as_array()
@@ -767,6 +833,9 @@ impl Trade {
     }
 
     fn cached(&self, key: &str) -> Option<Quote> {
+        if let Some(price) = self.saved(key) {
+            return Some(Quote::Priced(price));
+        }
         let cache = self.cache.lock().unwrap();
         let (quote, at) = cache.get(key)?;
         let ttl = match quote {
@@ -808,6 +877,12 @@ async fn run_lookup(app: &AppHandle, item: &GearItem, key: String) -> Quote {
         }
         _ => Quote::Failed,
     };
+    if let Quote::Priced(price) = quote {
+        trade.save(
+            &[key.clone(), format!("name:{}", name_key(&item.label))],
+            price,
+        );
+    }
     trade.store(key, quote);
     quote
 }
@@ -826,26 +901,11 @@ fn begin(app: &AppHandle, item: &GearItem) -> Result<String, Quote> {
     Ok(key)
 }
 
-/// The current answer for an item, without waiting. Starts a search in the
-/// background when there is none yet; ask again to see its result.
-pub fn quote(app: &AppHandle, item: &GearItem) -> Quote {
-    match begin(app, item) {
-        Err(known) => known,
-        Ok(key) => {
-            let (app, item) = (app.clone(), item.clone());
-            tauri::async_runtime::spawn(async move {
-                run_lookup(&app, &item, key).await;
-            });
-            Quote::Loading
-        }
-    }
-}
-
-/// Like [`quote`], but waits for the search to finish.
+/// The price of an item, from memory or from one trade search.
 pub fn quote_blocking(app: &AppHandle, item: &GearItem) -> Quote {
     match begin(app, item) {
         Err(Quote::Loading) => {
-            // A hover search for the same item is under way: wait for it.
+            // Another search for the same item is under way: wait for it.
             let state = app.state::<crate::AppState>();
             let (tolerance, index) = match settings_and_index(app) {
                 Some(found) => found,

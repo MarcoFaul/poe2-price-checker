@@ -56,7 +56,7 @@ const de: Messages = {
     "Listet die per Hotkey geprüften Gegenstände der letzten Minute, den besten zuerst.",
   "settings.gearPrices": "Gear-Preise",
   "settings.gearPrices.hint":
-    "Schätzt seltene, magische und einzigartige Ausrüstung anhand ähnlicher Angebote auf der offiziellen Handelsseite. Die Seite erlaubt nur wenige Suchen pro Minute.",
+    "Schätzt seltene, magische und einzigartige Ausrüstung anhand ähnlicher Angebote auf der offiziellen Handelsseite, wenn du den Preis-Hotkey darauf drückst. Der gefundene Preis wird einen Tag gemerkt und beim Hovern über dasselbe Teil wieder angezeigt.",
   "settings.gearTolerance": "Gear-Toleranz (%)",
   "settings.gearTolerance.hint":
     "So weit dürfen die Werte ähnlicher Angebote unter denen deines Gegenstands liegen. 10 ist ein guter Start; mehr findet mehr Angebote.",

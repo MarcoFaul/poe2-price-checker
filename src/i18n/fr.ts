@@ -56,7 +56,7 @@ const fr: Messages = {
     "Liste les objets vérifiés au raccourci dans la dernière minute, le meilleur en premier.",
   "settings.gearPrices": "Prix de l'équipement",
   "settings.gearPrices.hint":
-    "Estime l'équipement rare, magique et unique à partir d'offres similaires sur le site de commerce officiel. Le site n'autorise que quelques recherches par minute.",
+    "Estime l'équipement rare, magique et unique à partir d'offres similaires sur le site d'échange officiel lorsque vous utilisez le raccourci de prix dessus. Le prix trouvé est retenu un jour et réaffiché au survol du même objet.",
   "settings.gearTolerance": "Tolérance équipement (%)",
   "settings.gearTolerance.hint":
     "Les valeurs des offres similaires peuvent être inférieures d'autant à celles de votre objet. 10 est un bon début ; plus haut trouve plus d'offres.",

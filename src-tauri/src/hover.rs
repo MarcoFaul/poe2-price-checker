@@ -199,52 +199,6 @@ fn type_anchor(
     }
 }
 
-/// Screen text is read a little differently every time, and every reading
-/// would be a new trade search. This settles on one reading per item: the
-/// second look at the same item decides, and later looks reuse it.
-#[derive(Default)]
-#[cfg_attr(not(windows), allow(dead_code))]
-pub struct GearMemory {
-    settled: Vec<(String, GearItem, std::time::Instant)>,
-    candidate: Option<(String, GearItem)>,
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-impl GearMemory {
-    /// How long a settled reading is kept; the item may be crafted on.
-    const KEEP: std::time::Duration = std::time::Duration::from_secs(600);
-
-    /// Returns the reading to price, or `None` on the first look.
-    pub fn settle(&mut self, item: GearItem) -> Option<GearItem> {
-        let key = gear::name_key(&item.label);
-        let same = |other: &str| gear::edit_distance(other, &key, 2) <= 2;
-        self.settled.retain(|(_, _, at)| at.elapsed() < Self::KEEP);
-        if let Some((_, known, _)) = self.settled.iter().find(|(k, _, _)| same(k)) {
-            return Some(known.clone());
-        }
-        match self.candidate.take() {
-            Some((earlier_key, earlier)) if same(&earlier_key) => {
-                // The reading that recognised more modifiers is the better one.
-                let chosen = if item.modifier_count() >= earlier.modifier_count() {
-                    item
-                } else {
-                    earlier
-                };
-                if self.settled.len() >= 50 {
-                    self.settled.remove(0);
-                }
-                self.settled
-                    .push((key, chosen.clone(), std::time::Instant::now()));
-                Some(chosen)
-            }
-            _ => {
-                self.candidate = Some((key, item));
-                None
-            }
-        }
-    }
-}
-
 /// Finds one piece of gear among recognised lines and its trade search.
 pub fn find_gear(
     lines: &[TextLine],
@@ -525,13 +479,7 @@ mod platform {
         Ok(lines)
     }
 
-    fn scan(
-        app: &AppHandle,
-        engine: &OcrEngine,
-        memory: &mut GearMemory,
-        hwnd: HWND,
-        cursor_x: i32,
-    ) -> Option<HoverPrices> {
+    fn scan(app: &AppHandle, engine: &OcrEngine, hwnd: HWND, cursor_x: i32) -> Option<HoverPrices> {
         let frame = capture(hwnd)?;
         let (pixels, left, width) = crop(&frame, cursor_x);
         let lines = recognise(engine, &pixels, width, frame.height, left).ok()?;
@@ -552,21 +500,13 @@ mod platform {
             .data()
             .filter(|_| gear_prices)
             .and_then(|data| find_gear(&lines, &data, scale));
-        if let Some((item, (x, y, width, height))) = gear {
-            let label = item.label.clone();
-            let quote = match memory.settle(item) {
-                Some(settled) => gear::quote(app, &settled),
-                None => gear::Quote::Loading,
-            };
-            let price = match quote {
-                gear::Quote::Priced(price) => price,
-                _ => gear::GearPrice {
-                    divine: 0.0,
-                    listings: 0,
-                },
-            };
+        // Gear is only searched for with the price check hotkey; here the
+        // price found then is shown again.
+        let known =
+            gear.and_then(|(item, at)| Some((state.trade.remembered(&item.label)?, item, at)));
+        if let Some((price, item, (x, y, width, height))) = known {
             found.tags.push(HoverTag {
-                name: label,
+                name: item.label,
                 quantity: 1,
                 unit_divine: price.divine,
                 total_divine: price.divine,
@@ -575,7 +515,7 @@ mod platform {
                 width,
                 height,
                 kind: "gear",
-                status: quote.status(),
+                status: "ok",
                 listings: price.listings,
             });
         }
@@ -592,7 +532,6 @@ mod platform {
             exalted_per_divine: 0.0,
             chaos_per_divine: 0.0,
         };
-        let mut memory = GearMemory::default();
         let mut shown = empty.clone();
         let mut publish = |app: &AppHandle, next: HoverPrices| {
             if next.tags != shown.tags {
@@ -661,7 +600,7 @@ mod platform {
             if due {
                 scans += 1;
                 scanned_at = cursor;
-                if let Some(found) = scan(&app, &engine, &mut memory, hwnd, cursor.0) {
+                if let Some(found) = scan(&app, &engine, hwnd, cursor.0) {
                     showing = publish(&app, found);
                 }
                 last_scan = Instant::now();
@@ -785,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn gear_is_searched_once_despite_changing_readings() {
+    fn gear_is_read_and_placed_next_to_its_type() {
         let data = TradeData::from_json(
             &serde_json::json!({ "result": [ { "id": "explicit", "entries": [
                 { "id": "explicit.life", "text": "# to maximum Life", "type": "explicit" },
@@ -811,13 +750,8 @@ mod tests {
                 "+13% TO COLD RESISTANCE",
             ],
         );
-        let (third, _) = read("VENGEANCE WH0RL", &["REQUIRES: LEVEL 52"]);
-
-        let mut memory = GearMemory::default();
-        assert_eq!(memory.settle(first), None);
-        let settled = memory.settle(second.clone()).unwrap();
-        assert_eq!(settled, second);
-        assert_eq!(settled.modifier_count(), 2);
+        assert_eq!(first.modifier_count(), 0);
+        assert_eq!(second.modifier_count(), 2);
         // Without a recognised type line the price still goes where it would be.
         let (_, anchor) = read("VENGEANCE WHORL", &["QUALITY: +20%", "+42 TO MAXIMUM LIFE"]);
         assert!(anchor.1 > 40.0 + 30.0 && anchor.1 < 120.0);
@@ -826,8 +760,6 @@ mod tests {
             &["RING", "QUALITY: +20%", "+42 TO MAXIMUM LIFE"],
         );
         assert_eq!(anchor.1, 80.0);
-        // A worse later reading of the same item changes nothing.
-        assert_eq!(memory.settle(third), Some(second));
     }
 
     #[test]

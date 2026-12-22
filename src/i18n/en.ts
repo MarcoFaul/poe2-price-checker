@@ -54,7 +54,7 @@ const en = {
     "Lists the items you checked with the hotkey in the last minute, best first.",
   "settings.gearPrices": "Gear prices",
   "settings.gearPrices.hint":
-    "Estimates rare, magic and unique gear from similar listings on the official trade site. The site allows only a few searches per minute.",
+    "Estimates rare, magic and unique gear from similar listings on the official trade site when you press the price check hotkey on it. The price found is remembered for a day and shown again when you hover the same item.",
   "settings.gearTolerance": "Gear tolerance (%)",
   "settings.gearTolerance.hint":
     "Similar listings may have modifier values this far below your item's. 10 is a good start; higher finds more listings.",
