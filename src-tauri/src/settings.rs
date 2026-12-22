@@ -21,6 +21,8 @@ pub struct Settings {
     pub show_comparison: bool,
     /// Estimate gear prices from similar listings on the trade site.
     pub gear_prices: bool,
+    /// Search for gear prices while hovering, without the hotkey.
+    pub gear_hover: bool,
     /// How far below the item's own values, in percent, similar listings
     /// may be.
     pub gear_tolerance: u32,
@@ -49,6 +51,7 @@ impl Default for Settings {
             show_rates: false,
             show_comparison: false,
             gear_prices: true,
+            gear_hover: true,
             gear_tolerance: 10,
             overlay_hotkey: "Alt+Shift+H".into(),
             price_hotkey: "Ctrl+D".into(),

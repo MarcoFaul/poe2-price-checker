@@ -54,7 +54,10 @@ const en = {
     "Lists the items you checked with the hotkey in the last minute, best first.",
   "settings.gearPrices": "Gear prices",
   "settings.gearPrices.hint":
-    "Estimates rare, magic and unique gear from similar listings on the official trade site when you press the price check hotkey on it. The price found is remembered for a day and shown again when you hover the same item.",
+    "Estimates rare, magic and unique gear from similar listings on the official trade site.",
+  "settings.gearHover": "Gear prices while hovering",
+  "settings.gearHover.hint":
+    "Searches for the price as soon as the mouse rests on a piece of gear for a second. Each new item costs one search on the trade site, which allows about 30 in five minutes; found prices are kept for a day. Off: gear is only searched for with the price check hotkey.",
   "settings.gearTolerance": "Gear tolerance (%)",
   "settings.gearTolerance.hint":
     "Similar listings may have modifier values this far below your item's. 10 is a good start; higher finds more listings.",
@@ -98,7 +101,7 @@ const en = {
   "build.variant":
     "Stage",
   "build.howto":
-    "In the game, hover each piece you have equipped and press {hotkey}. Slots are listed with the one furthest from the guide first.",
+    "In the game, open your inventory and hover each piece you have equipped for a moment; the app notes it. {hotkey} on an item records it exactly. Slots are listed with the one furthest from the guide first.",
   "build.caveat":
     "This compares modifiers, not damage: modifiers that raise damage count three times, but no damage is calculated.",
   "build.notReady":

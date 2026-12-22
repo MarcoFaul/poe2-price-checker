@@ -56,7 +56,10 @@ const de: Messages = {
     "Listet die per Hotkey geprüften Gegenstände der letzten Minute, den besten zuerst.",
   "settings.gearPrices": "Gear-Preise",
   "settings.gearPrices.hint":
-    "Schätzt seltene, magische und einzigartige Ausrüstung anhand ähnlicher Angebote auf der offiziellen Handelsseite, wenn du den Preis-Hotkey darauf drückst. Der gefundene Preis wird einen Tag gemerkt und beim Hovern über dasselbe Teil wieder angezeigt.",
+    "Schätzt seltene, magische und einzigartige Ausrüstung anhand ähnlicher Angebote auf der offiziellen Handelsseite.",
+  "settings.gearHover": "Gear-Preise beim Hovern",
+  "settings.gearHover.hint":
+    "Sucht den Preis, sobald die Maus eine Sekunde auf einem Ausrüstungsteil ruht. Jedes neue Teil kostet eine Suche auf der Handelsseite, die etwa 30 in fünf Minuten erlaubt; gefundene Preise bleiben einen Tag gemerkt. Aus: Gear wird nur per Preis-Hotkey gesucht.",
   "settings.gearTolerance": "Gear-Toleranz (%)",
   "settings.gearTolerance.hint":
     "So weit dürfen die Werte ähnlicher Angebote unter denen deines Gegenstands liegen. 10 ist ein guter Start; mehr findet mehr Angebote.",
@@ -102,7 +105,7 @@ const de: Messages = {
   "build.variant":
     "Stufe",
   "build.howto":
-    "Fahre im Spiel über jedes angelegte Teil und drücke {hotkey}. Die Slots stehen in der Reihenfolge, in der sie am weitesten vom Guide entfernt sind.",
+    "Öffne im Spiel dein Inventar und fahre kurz über jedes angelegte Teil; die App merkt es sich. {hotkey} auf einem Teil erfasst es exakt. Die Slots stehen in der Reihenfolge, in der sie am weitesten vom Guide entfernt sind.",
   "build.caveat":
     "Verglichen werden Modifikatoren, kein Schaden: Modifikatoren, die Schaden erhöhen, zählen dreifach, aber es wird kein Schaden berechnet.",
   "build.notReady":

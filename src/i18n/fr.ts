@@ -56,7 +56,10 @@ const fr: Messages = {
     "Liste les objets vérifiés au raccourci dans la dernière minute, le meilleur en premier.",
   "settings.gearPrices": "Prix de l'équipement",
   "settings.gearPrices.hint":
-    "Estime l'équipement rare, magique et unique à partir d'offres similaires sur le site d'échange officiel lorsque vous utilisez le raccourci de prix dessus. Le prix trouvé est retenu un jour et réaffiché au survol du même objet.",
+    "Estime l'équipement rare, magique et unique à partir d'offres similaires sur le site d'échange officiel.",
+  "settings.gearHover": "Prix de l'équipement au survol",
+  "settings.gearHover.hint":
+    "Cherche le prix dès que la souris reste une seconde sur une pièce d'équipement. Chaque nouvel objet coûte une recherche sur le site d'échange, qui en autorise environ 30 en cinq minutes ; les prix trouvés sont retenus un jour. Désactivé : l'équipement n'est cherché qu'avec le raccourci de prix.",
   "settings.gearTolerance": "Tolérance équipement (%)",
   "settings.gearTolerance.hint":
     "Les valeurs des offres similaires peuvent être inférieures d'autant à celles de votre objet. 10 est un bon début ; plus haut trouve plus d'offres.",
@@ -102,7 +105,7 @@ const fr: Messages = {
   "build.variant":
     "Étape",
   "build.howto":
-    "En jeu, survolez chaque pièce équipée et appuyez sur {hotkey}. Les emplacements sont listés du plus éloigné du guide au plus proche.",
+    "En jeu, ouvrez votre inventaire et survolez un instant chaque pièce équipée ; l'application la note. {hotkey} sur un objet l'enregistre exactement. Les emplacements sont listés du plus éloigné du guide au plus proche.",
   "build.caveat":
     "Ce sont les modificateurs qui sont comparés, pas les dégâts : ceux qui augmentent les dégâts comptent triple, mais aucun dégât n'est calculé.",
   "build.notReady":

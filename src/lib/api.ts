@@ -13,6 +13,7 @@ export interface Settings {
   showRates: boolean;
   showComparison: boolean;
   gearPrices: boolean;
+  gearHover: boolean;
   /** Percent below the item's own values that similar listings may be. */
   gearTolerance: number;
   overlayHotkey: string;

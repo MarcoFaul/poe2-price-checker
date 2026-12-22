@@ -209,7 +209,23 @@ pub struct PriceResult {
 fn send_copy(hotkey: &str) -> Result<(), String> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
     let hotkey = hotkey.to_ascii_lowercase();
-    let ctrl_held = hotkey.contains("ctrl") || hotkey.contains("control");
+    let mut ctrl_held = hotkey.contains("ctrl") || hotkey.contains("control");
+    // With Shift or Alt still held down the game would not copy. Wait for
+    // the player to let go of the hotkey; Ctrl may have gone with it.
+    #[cfg(windows)]
+    if hotkey.contains("shift") || hotkey.contains("alt") {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
+        };
+        let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
+        for _ in 0..80 {
+            if !down(VK_SHIFT) && !down(VK_MENU) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        ctrl_held = down(VK_CONTROL);
+    }
     let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
     // Shift or Alt from the hotkey would turn the copy into another command.
     if hotkey.contains("shift") {

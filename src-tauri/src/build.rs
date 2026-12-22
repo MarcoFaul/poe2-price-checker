@@ -126,6 +126,29 @@ pub fn slot_of_class(class: &str) -> Option<&'static str> {
     })
 }
 
+/// The slot for an item type as a tooltip names it ("Body Armour", "Staff").
+pub fn slot_of_kind(kind: &str) -> Option<&'static str> {
+    let kind: String = kind
+        .chars()
+        .filter(|c| c.is_alphabetic())
+        .flat_map(char::to_lowercase)
+        .collect();
+    Some(match kind.as_str() {
+        "helmet" => "helmet",
+        "bodyarmour" => "body",
+        "gloves" => "gloves",
+        "boots" => "boots",
+        "belt" => "belt",
+        "amulet" => "amulet",
+        "ring" => "ring",
+        "shield" | "buckler" | "focus" | "quiver" => "offHand",
+        "staff" | "quarterstaff" | "wand" | "sceptre" | "bow" | "crossbow" | "spear" | "flail"
+        | "claw" | "dagger" | "trap" | "onehandmace" | "twohandmace" | "onehandsword"
+        | "twohandsword" | "onehandaxe" | "twohandaxe" => "mainHand",
+        _ => return None,
+    })
+}
+
 fn worn_slot(target_slot: &str) -> &str {
     match target_slot {
         "leftRing" | "rightRing" => "ring",
@@ -582,6 +605,40 @@ pub fn record_worn(app: &AppHandle, text: &str) -> Option<String> {
     Some(name)
 }
 
+/// Notes an item whose tooltip was read from the screen as worn, if a guide
+/// is loaded. A reading from the game's copied text is never replaced by
+/// one from the screen, and a fuller screen reading not by a poorer one.
+pub fn record_seen(app: &AppHandle, kind: &str, mut item: WornItem) {
+    let Some(slot) = slot_of_kind(kind) else {
+        return;
+    };
+    let state = app.state::<crate::AppState>();
+    let key = gear::name_key(&item.name);
+    let same = |known: &WornItem| gear::edit_distance(&gear::name_key(&known.name), &key, 2) <= 2;
+    let stored = state.build.snapshot();
+    if stored.build.is_none() {
+        return;
+    }
+    let known = stored
+        .worn
+        .get(slot)
+        .and_then(|items| items.iter().find(|known| same(known)));
+    if known.is_some_and(|known| known.exact || known.mods.len() >= item.mods.len()) {
+        return;
+    }
+    item.class = kind.to_string();
+    state.build.change(|stored| {
+        let items = stored.worn.entry(slot.to_string()).or_default();
+        items.retain(|known| !same(known));
+        let room = if slot == "ring" { 2 } else { 1 };
+        while items.len() >= room {
+            items.remove(0);
+        }
+        items.push(item);
+    });
+    changed(app);
+}
+
 /// Runs in the guide's page: waits for the data the page carries, picks the
 /// gear out of it and hands it over by navigating to [`RESULT_URL`], which
 /// the app intercepts.
@@ -897,6 +954,9 @@ mod tests {
         assert_eq!(slot_of_class("Staves"), Some("mainHand"));
         assert_eq!(slot_of_class("Foci"), Some("offHand"));
         assert_eq!(slot_of_class("Stackable Currency"), None);
+        assert_eq!(slot_of_kind("BODY ARMOUR"), Some("body"));
+        assert_eq!(slot_of_kind("Ring"), Some("ring"));
+        assert_eq!(slot_of_kind("QUALITY: +20%"), None);
     }
 
     #[test]

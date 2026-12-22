@@ -179,12 +179,7 @@ fn type_anchor(
     scale: f64,
 ) -> (f64, f64, f64, f64) {
     let name = &lines[head];
-    let type_line = body.first().map(|i| &lines[*i]).filter(|line| {
-        !line.text.contains(':')
-            && !line.text.chars().any(|c| c.is_ascii_digit())
-            && line.y - (name.y + name.height) < name.height * 1.6
-    });
-    match type_line {
+    match type_line(lines, head, body) {
         Some(line) => (line.x, line.y, line.width, line.height),
         None => {
             let width = 90.0 * scale;
@@ -199,12 +194,73 @@ fn type_anchor(
     }
 }
 
+/// Screen text is read a little differently every time, and every reading
+/// would be a new trade search. This settles on one reading per item: the
+/// second look at the same item decides, and later looks reuse it.
+#[derive(Default)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct GearMemory {
+    settled: Vec<(String, GearItem, std::time::Instant)>,
+    candidate: Option<(String, GearItem)>,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl GearMemory {
+    /// How long a settled reading is kept; the item may be crafted on.
+    const KEEP: std::time::Duration = std::time::Duration::from_secs(600);
+
+    /// Returns the reading to price, or `None` on the first look.
+    pub fn settle(&mut self, item: GearItem) -> Option<GearItem> {
+        let key = gear::name_key(&item.label);
+        let same = |other: &str| gear::edit_distance(other, &key, 2) <= 2;
+        self.settled.retain(|(_, _, at)| at.elapsed() < Self::KEEP);
+        if let Some((_, known, _)) = self.settled.iter().find(|(k, _, _)| same(k)) {
+            return Some(known.clone());
+        }
+        match self.candidate.take() {
+            Some((earlier_key, earlier)) if same(&earlier_key) => {
+                // The reading that recognised more modifiers is the better one.
+                let chosen = if item.modifier_count() >= earlier.modifier_count() {
+                    item
+                } else {
+                    earlier
+                };
+                if self.settled.len() >= 50 {
+                    self.settled.remove(0);
+                }
+                self.settled
+                    .push((key, chosen.clone(), std::time::Instant::now()));
+                Some(chosen)
+            }
+            _ => {
+                self.candidate = Some((key, item));
+                None
+            }
+        }
+    }
+}
+
+/// What a tooltip of a piece of gear showed.
+pub struct SeenGear {
+    pub item: GearItem,
+    /// Where the price goes: see [`HoverTag`].
+    pub anchor: (f64, f64, f64, f64),
+    /// The item type line ("Gloves"), if it was recognised.
+    pub kind: Option<String>,
+}
+
+/// The line naming the item type, right below the base type.
+fn type_line<'a>(lines: &'a [TextLine], head: usize, body: &[usize]) -> Option<&'a TextLine> {
+    let name = &lines[head];
+    body.first().map(|i| &lines[*i]).filter(|line| {
+        !line.text.contains(':')
+            && !line.text.chars().any(|c| c.is_ascii_digit())
+            && line.y - (name.y + name.height) < name.height * 1.6
+    })
+}
+
 /// Finds one piece of gear among recognised lines and its trade search.
-pub fn find_gear(
-    lines: &[TextLine],
-    data: &TradeData,
-    scale: f64,
-) -> Option<(GearItem, (f64, f64, f64, f64))> {
+pub fn find_gear(lines: &[TextLine], data: &TradeData, scale: f64) -> Option<SeenGear> {
     (0..lines.len()).find_map(|head| {
         let name = &lines[head];
         if !data.mentions_base(&name.text) {
@@ -220,7 +276,11 @@ pub fn find_gear(
             .filter(|l| (l.x + l.width / 2.0 - centre).abs() < 60.0 * scale + l.width * 0.2)
             .max_by(|a, b| a.y.total_cmp(&b.y));
         let item = gear::from_screen(above.map(|l| l.text.as_str()), &name.text, &texts, data)?;
-        Some((item, type_anchor(lines, head, &body, scale)))
+        Some(SeenGear {
+            item,
+            anchor: type_anchor(lines, head, &body, scale),
+            kind: type_line(lines, head, &body).map(|line| line.text.clone()),
+        })
     })
 }
 
@@ -479,9 +539,16 @@ mod platform {
         Ok(lines)
     }
 
-    fn scan(app: &AppHandle, engine: &OcrEngine, hwnd: HWND, cursor_x: i32) -> Option<HoverPrices> {
+    fn scan(
+        app: &AppHandle,
+        engine: &OcrEngine,
+        memory: &mut GearMemory,
+        hwnd: HWND,
+        cursor: (i32, i32),
+        rested: Duration,
+    ) -> Option<HoverPrices> {
         let frame = capture(hwnd)?;
-        let (pixels, left, width) = crop(&frame, cursor_x);
+        let (pixels, left, width) = crop(&frame, cursor.0);
         let lines = recognise(engine, &pixels, width, frame.height, left).ok()?;
         let scale = frame.height as f64 / 1440.0;
         let state = app.state::<AppState>();
@@ -494,19 +561,53 @@ mod platform {
                 chaos_per_divine: index.chaos_per_divine,
             }
         };
-        let gear_prices = state.settings.lock().unwrap().gear_prices;
-        let gear = state
+        let (gear_prices, gear_hover) = {
+            let settings = state.settings.lock().unwrap();
+            (settings.gear_prices, settings.gear_hover)
+        };
+        let Some(seen) = state
             .trade
             .data()
-            .filter(|_| gear_prices)
-            .and_then(|data| find_gear(&lines, &data, scale));
-        // Gear is only searched for with the price check hotkey; here the
-        // price found then is shown again.
-        let known =
-            gear.and_then(|(item, at)| Some((state.trade.remembered(&item.label)?, item, at)));
-        if let Some((price, item, (x, y, width, height))) = known {
+            .and_then(|data| find_gear(&lines, &data, scale))
+        else {
+            return Some(found);
+        };
+        // One reading per item, however the text recognition wavers.
+        let settled = memory.settle(seen.item.clone());
+
+        // Worn gear sits in the top part of the inventory panel, at the
+        // right edge of the window: note it for the build guide.
+        let (w, h) = (frame.width as f64, frame.height as f64);
+        let (cx, cy) = (cursor.0 as f64, cursor.1 as f64);
+        let over_worn = cx > w - 0.62 * h && cy > 0.08 * h && cy < 0.54 * h;
+        if let (true, Some(item), Some(kind)) = (over_worn, &settled, &seen.kind) {
+            crate::build::record_seen(app, kind, item.worn());
+        }
+
+        if !gear_prices {
+            return Some(found);
+        }
+        // A price found before costs nothing. A new search waits until the
+        // mouse has rested on the item for a moment.
+        let quote = match state.trade.remembered(&seen.item.label) {
+            Some(price) => Some(gear::Quote::Priced(price)),
+            None if !gear_hover => None,
+            None => match settled {
+                Some(item) if rested >= Duration::from_millis(900) => Some(gear::quote(app, &item)),
+                _ => Some(gear::Quote::Loading),
+            },
+        };
+        if let Some(quote) = quote {
+            let price = match quote {
+                gear::Quote::Priced(price) => price,
+                _ => gear::GearPrice {
+                    divine: 0.0,
+                    listings: 0,
+                },
+            };
+            let (x, y, width, height) = seen.anchor;
             found.tags.push(HoverTag {
-                name: item.label,
+                name: seen.item.label,
                 quantity: 1,
                 unit_divine: price.divine,
                 total_divine: price.divine,
@@ -515,7 +616,7 @@ mod platform {
                 width,
                 height,
                 kind: "gear",
-                status: "ok",
+                status: quote.status(),
                 listings: price.listings,
             });
         }
@@ -532,6 +633,7 @@ mod platform {
             exalted_per_divine: 0.0,
             chaos_per_divine: 0.0,
         };
+        let mut memory = GearMemory::default();
         let mut shown = empty.clone();
         let mut publish = |app: &AppHandle, next: HoverPrices| {
             if next.tags != shown.tags {
@@ -600,7 +702,7 @@ mod platform {
             if due {
                 scans += 1;
                 scanned_at = cursor;
-                if let Some(found) = scan(&app, &engine, hwnd, cursor.0) {
+                if let Some(found) = scan(&app, &engine, &mut memory, hwnd, cursor, rested) {
                     showing = publish(&app, found);
                 }
                 last_scan = Instant::now();
@@ -736,13 +838,14 @@ mod tests {
         let read = |name: &str, body: &[&str]| {
             let mut texts = vec![name, "TOPAZ RING"];
             texts.extend_from_slice(body);
-            find_gear(&lines(&texts), &data, 1.0).unwrap()
+            let seen = find_gear(&lines(&texts), &data, 1.0).unwrap();
+            (seen.item, seen.anchor, seen.kind)
         };
-        let (first, anchor) = read("VENCEANCE WHORL", &["REQUIRES: LEVEL 52", "+42 LIFE"]);
+        let (first, anchor, kind) = read("VENCEANCE WHORL", &["REQUIRES: LEVEL 52", "+42 LIFE"]);
         // No type line was read: the price goes where it would be, not
         // next to the requirements.
         assert!(anchor.1 > 80.0 && anchor.1 < 100.0);
-        let (second, _) = read(
+        let (second, _, _) = read(
             "VENGEANCE WHORL",
             &[
                 "REQUIRES: LEVEL 52",
@@ -753,13 +856,20 @@ mod tests {
         assert_eq!(first.modifier_count(), 0);
         assert_eq!(second.modifier_count(), 2);
         // Without a recognised type line the price still goes where it would be.
-        let (_, anchor) = read("VENGEANCE WHORL", &["QUALITY: +20%", "+42 TO MAXIMUM LIFE"]);
+        assert_eq!(kind, None);
+        let (_, anchor, _) = read("VENGEANCE WHORL", &["QUALITY: +20%", "+42 TO MAXIMUM LIFE"]);
         assert!(anchor.1 > 40.0 + 30.0 && anchor.1 < 120.0);
-        let (_, anchor) = read(
+        let (_, anchor, kind) = read(
             "VENGEANCE WHORL",
             &["RING", "QUALITY: +20%", "+42 TO MAXIMUM LIFE"],
         );
         assert_eq!(anchor.1, 80.0);
+        assert_eq!(kind.as_deref(), Some("RING"));
+
+        // The second look at an item settles on the better reading.
+        let mut memory = GearMemory::default();
+        assert_eq!(memory.settle(first), None);
+        assert_eq!(memory.settle(second.clone()), Some(second));
     }
 
     #[test]

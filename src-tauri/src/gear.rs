@@ -370,8 +370,25 @@ impl GearItem {
         }
     }
 
+    /// The item as worn gear, as far as the screen showed it.
+    pub fn worn(&self) -> WornItem {
+        WornItem {
+            name: self.unique.clone().unwrap_or_else(|| self.label.clone()),
+            class: String::new(),
+            unique: self.unique.is_some(),
+            mods: self
+                .filters
+                .iter()
+                .map(|f| ItemMod {
+                    id: f.id.clone(),
+                    value: f.value,
+                })
+                .collect(),
+            exact: false,
+        }
+    }
+
     /// How many modifiers the search will ask for.
-    #[cfg(test)]
     pub fn modifier_count(&self) -> usize {
         self.filters.len()
     }
@@ -448,6 +465,9 @@ pub struct WornItem {
     pub class: String,
     pub unique: bool,
     pub mods: Vec<ItemMod>,
+    /// Read from the game's copied text, not from the screen.
+    #[serde(default)]
+    pub exact: bool,
 }
 
 impl TradeData {
@@ -504,6 +524,7 @@ pub fn read_worn(text: &str, data: &TradeData) -> Option<WornItem> {
         class: class.to_string(),
         unique,
         mods,
+        exact: true,
     })
 }
 
@@ -990,7 +1011,22 @@ fn begin(app: &AppHandle, item: &GearItem) -> Result<String, Quote> {
     Ok(key)
 }
 
-/// The price of an item, from memory or from one trade search.
+/// The current answer for an item, without waiting. Starts a search in the
+/// background when there is none yet; ask again to see its result.
+pub fn quote(app: &AppHandle, item: &GearItem) -> Quote {
+    match begin(app, item) {
+        Err(known) => known,
+        Ok(key) => {
+            let (app, item) = (app.clone(), item.clone());
+            tauri::async_runtime::spawn(async move {
+                run_lookup(&app, &item, key).await;
+            });
+            Quote::Loading
+        }
+    }
+}
+
+/// Like [`quote`], but waits for the search to finish.
 pub fn quote_blocking(app: &AppHandle, item: &GearItem) -> Quote {
     match begin(app, item) {
         Err(Quote::Loading) => {

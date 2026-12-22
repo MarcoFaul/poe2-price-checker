@@ -147,6 +147,20 @@ export function SettingsPanel({ settings, update }: Props) {
         <small>{t("settings.gearPrices.hint")}</small>
       </div>
 
+      <div className="field">
+        <label className="switch">
+          <span>{t("settings.gearHover")}</span>
+          <input
+            type="checkbox"
+            checked={settings.gearHover}
+            disabled={!settings.gearPrices}
+            onChange={(e) => update({ gearHover: e.target.checked })}
+          />
+          <span className="switch-track" />
+        </label>
+        <small>{t("settings.gearHover.hint")}</small>
+      </div>
+
       <label className="field">
         <span>{t("settings.gearTolerance")}</span>
         <input

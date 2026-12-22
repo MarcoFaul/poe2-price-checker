@@ -9,12 +9,11 @@ the game and see what it is worth.
 
 ### Prices while you hover
 
-Hover currency, runes, essences, omens and the like and the
-[poe.ninja](https://poe.ninja) price appears next to the tooltip – no key
-press. Gear is priced when you press `Ctrl+D` on it, from similar listings on
-the official trade site (same base, modifiers within 10 % of yours; the
-tolerance is adjustable). That price is remembered for a day and shown again
-whenever you hover the same item.
+Hover any item and its price appears next to the tooltip – no key press.
+Currency, runes, essences, omens and the like use [poe.ninja](https://poe.ninja)
+prices. Gear is priced from similar listings on the official trade site (same
+base, modifiers within 10 % of yours; the tolerance is adjustable) once the
+mouse rests on it for a second, and the price is remembered for a day.
 
 ![Price next to a rare item's tooltip](docs/gear-price.jpg)
 
@@ -35,7 +34,8 @@ day, profit per hour, average map time, top drops.
 ### Build guide
 
 Paste the link of a [Mobalytics](https://mobalytics.gg/poe-2) build guide and
-record your equipped items with `Ctrl+Shift+D`. The app lists your gear slots
+hover your equipped items in the inventory (or press `Ctrl+Shift+D` on them
+for an exact reading). The app lists your gear slots
 with the one furthest from the guide first, shows which modifiers are missing
 or too low, and opens a matching trade search. It compares modifiers and
 weighs damage modifiers higher; it does not calculate damage.
@@ -66,8 +66,8 @@ can be changed in the settings.
   experimental: no hover prices there yet, only the hotkeys.
 - **Item names must be English.**
 - **Gear prices are estimates** – the median of the cheapest similar
-  listings. The trade site allows about 30 searches in five minutes, which
-  is why gear is only searched for on `Ctrl+D`.
+  listings. The trade site allows about 30 searches in five minutes, so the
+  overlay sometimes asks you to wait; hover searching can be turned off.
 - **Loot is not detected automatically**; you log it with `Ctrl+G`.
 
 ## How it stays within the rules
