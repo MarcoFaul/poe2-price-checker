@@ -127,6 +127,8 @@ pub fn slot_of_class(class: &str) -> Option<&'static str> {
 }
 
 /// The slot for an item type as a tooltip names it ("Body Armour", "Staff").
+// Called from the screen reader, which only exists on Windows so far.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn slot_of_kind(kind: &str) -> Option<&'static str> {
     let kind: String = kind
         .chars()
@@ -608,6 +610,8 @@ pub fn record_worn(app: &AppHandle, text: &str) -> Option<String> {
 /// Notes an item whose tooltip was read from the screen as worn, if a guide
 /// is loaded. A reading from the game's copied text is never replaced by
 /// one from the screen, and a fuller screen reading not by a poorer one.
+// Called from the screen reader, which only exists on Windows so far.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn record_seen(app: &AppHandle, kind: &str, mut item: WornItem) {
     let Some(slot) = slot_of_kind(kind) else {
         return;
