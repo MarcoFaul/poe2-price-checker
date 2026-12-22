@@ -21,6 +21,10 @@ const RESULT_URL: &str = "https://exile-ledger.invalid/import";
 const GUIDE_PREFIX: &str = "https://mobalytics.gg/poe-2/";
 /// A modifier that raises damage counts this many times in the comparison.
 const DAMAGE_WEIGHT: f64 = 3.0;
+/// "+# to Level of … Skills" comes before everything else.
+const LEVEL_WEIGHT: f64 = 6.0;
+/// Trade searches ask for this share of the guide's values.
+const SEARCH_SHARE: f64 = 0.8;
 
 /// One item a guide asks for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -192,6 +196,11 @@ fn trade_category(target: &Target) -> Option<&'static str> {
     })
 }
 
+/// Whether a modifier line adds levels to skills.
+pub fn adds_skill_levels(line: &str) -> bool {
+    line.to_lowercase().contains("to level of")
+}
+
 /// Whether a modifier line raises damage dealt.
 pub fn raises_damage(line: &str) -> bool {
     let line = line.to_lowercase();
@@ -292,7 +301,13 @@ fn compare(target: &Target, worn: Option<&WornItem>, data: &TradeData) -> Compar
         .iter()
         .map(|text| {
             let damage = raises_damage(text);
-            let weight = if damage { DAMAGE_WEIGHT } else { 1.0 };
+            let weight = if adds_skill_levels(text) {
+                LEVEL_WEIGHT
+            } else if damage {
+                DAMAGE_WEIGHT
+            } else {
+                1.0
+            };
             let Some(wanted) = data.item_mod(text, local) else {
                 return ModAdvice {
                     text: text.clone(),
@@ -362,9 +377,8 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// A trade site search for an item like the guide's. Rare items ask for
-/// about half of the guide's modifiers at 70 % of its values, a starting
-/// point to narrow down on the site.
+/// A trade site search for an item like the guide's, with values up to 20 %
+/// below the guide's: a starting point to narrow down on the site.
 fn trade_query(target: &Target, data: &TradeData) -> Option<Value> {
     let mut query = json!({ "status": { "option": "securable" } });
     if target.unique {
@@ -378,29 +392,49 @@ fn trade_query(target: &Target, data: &TradeData) -> Option<Value> {
         }
     } else {
         let local = is_local(&target.slot);
-        let filters: Vec<Value> = target
-            .mods
-            .iter()
-            .filter_map(|text| data.item_mod(text, local))
-            .map(|m: ItemMod| match m.value {
-                Some(value) if value > 0.0 => {
-                    // Whole numbers stay whole: "+5 to Level" asks for 3.
-                    let min = if value.fract() == 0.0 {
-                        (value * 0.7).floor().max(1.0)
-                    } else {
-                        (value * 0.7 * 10.0).floor() / 10.0
-                    };
-                    json!({ "id": m.id, "value": { "min": min } })
-                }
-                _ => json!({ "id": m.id }),
-            })
-            .collect();
-        if filters.is_empty() {
+        let filter = |m: ItemMod| match m.value {
+            Some(value) if value > 0.0 => {
+                // Whole numbers stay whole: "+5 to Level" asks for 4.
+                let min = if value.fract() == 0.0 {
+                    (value * SEARCH_SHARE).floor().max(1.0)
+                } else {
+                    (value * SEARCH_SHARE * 10.0).floor() / 10.0
+                };
+                json!({ "id": m.id, "value": { "min": min } })
+            }
+            _ => json!({ "id": m.id }),
+        };
+        // Skill levels are a must. Of the other modifiers that raise damage
+        // most are asked for; the rest only where there are too few of those.
+        let (mut levels, mut damage, mut other) = (Vec::new(), Vec::new(), Vec::new());
+        for text in &target.mods {
+            let Some(found) = data.item_mod(text, local) else {
+                continue;
+            };
+            let group = if adds_skill_levels(text) {
+                &mut levels
+            } else if raises_damage(text) {
+                &mut damage
+            } else {
+                &mut other
+            };
+            group.push(filter(found));
+        }
+        if damage.len() < 2 {
+            damage.append(&mut other);
+        }
+        let mut stats = Vec::new();
+        if !levels.is_empty() {
+            stats.push(json!({ "type": "and", "filters": levels }));
+        }
+        if !damage.is_empty() {
+            let at_least = (damage.len() * 3).div_ceil(5).max(1);
+            stats.push(json!({ "type": "count", "value": { "min": at_least }, "filters": damage }));
+        }
+        if stats.is_empty() {
             return None;
         }
-        let at_least = filters.len().div_ceil(2).max(1);
-        query["stats"] =
-            json!([{ "type": "count", "value": { "min": at_least }, "filters": filters }]);
+        query["stats"] = json!(stats);
         if let Some(category) = trade_category(target) {
             query["filters"] =
                 json!({ "type_filters": { "filters": { "category": { "option": category } } } });
@@ -904,11 +938,38 @@ mod tests {
             query["query"]["filters"]["type_filters"]["filters"]["category"]["option"],
             "armour.gloves"
         );
-        assert_eq!(query["query"]["stats"][0]["value"]["min"], 1);
+        assert_eq!(query["query"]["stats"][0]["value"]["min"], 2);
         assert_eq!(
             query["query"]["stats"][0]["filters"][0]["value"]["min"],
-            70.0
+            80.0
         );
+    }
+
+    #[test]
+    fn weapon_searches_insist_on_skill_levels() {
+        let staff = target(
+            "mainHand",
+            "Rending Staff",
+            &[
+                "+5 to Level of all Chaos Spell Skills",
+                "80% increased Spell Damage",
+                "+100 to maximum Life",
+            ],
+        );
+        let query = trade_query(&staff, &data()).unwrap();
+        let stats = &query["query"]["stats"];
+        // The level is required, at 80 % of the guide's value.
+        assert_eq!(stats[0]["type"], "and");
+        assert_eq!(stats[0]["filters"][0]["id"], "explicit.chaos");
+        assert_eq!(stats[0]["filters"][0]["value"]["min"], 4.0);
+        // Too few other damage modifiers: the rest joins them.
+        assert_eq!(stats[1]["type"], "count");
+        assert_eq!(stats[1]["value"]["min"], 2);
+        assert_eq!(stats[1]["filters"][0]["value"]["min"], 64.0);
+
+        // Missing levels weigh most in the ranking.
+        let compared = compare(&staff, None, &data());
+        assert_eq!(compared.need, 6.0 + 3.0 + 1.0);
     }
 
     #[test]

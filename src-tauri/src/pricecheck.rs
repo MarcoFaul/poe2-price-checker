@@ -209,6 +209,7 @@ pub struct PriceResult {
 fn send_copy(hotkey: &str) -> Result<(), String> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
     let hotkey = hotkey.to_ascii_lowercase();
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut ctrl_held = hotkey.contains("ctrl") || hotkey.contains("control");
     // With Shift or Alt still held down the game would not copy. Wait for
     // the player to let go of the hotkey; Ctrl may have gone with it.
